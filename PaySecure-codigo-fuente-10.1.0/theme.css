@@ -1,0 +1,71 @@
+/* =============================================================
+   PaySecure - theme.css
+   Colores y medidas compartidos por el panel (popup.html) y la
+   página de bienvenida (welcome.html). Cambia aquí un color y
+   cambiará en toda la extensión.
+   ============================================================= */
+
+:root {
+  --bg: #f3f6fa;
+  --card: #ffffff;
+  --text: #0b1f3a;
+  --muted: #5a6b7f;
+  --line: #e3e8ef;
+  --hero: #0b1f3a;
+  --hero-2: #12305a;
+  --accent: #14b886;
+  --accent-text: #0b7a59;
+  --accent-soft: #e6f7f1;
+  --warning: #f5b33d;
+  --danger: #c0352b;
+  --danger-soft: #fdecea;
+  --switch-off: #cbd3de;
+  --switch-on: #0b1f3a;
+  --button-bg: #ffffff;
+  --button-hover: #eef2f7;
+  --shadow: 0 1px 2px rgba(11, 31, 58, 0.06);
+  --radius: 12px;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #0a1424;
+  --card: #111d31;
+  --text: #e6edf7;
+  --muted: #93a4bc;
+  --line: #213149;
+  --hero: #081529;
+  --hero-2: #0f2546;
+  --accent-text: #3ddba6;
+  --accent-soft: rgba(20, 184, 134, 0.14);
+  --danger: #ff8a80;
+  --danger-soft: rgba(240, 82, 70, 0.16);
+  --switch-off: #34445e;
+  --switch-on: #14b886;
+  --button-bg: #15233a;
+  --button-hover: #1b2c47;
+  --shadow: none;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1424;
+    --card: #111d31;
+    --text: #e6edf7;
+    --muted: #93a4bc;
+    --line: #213149;
+    --hero: #081529;
+    --hero-2: #0f2546;
+    --accent-text: #3ddba6;
+    --accent-soft: rgba(20, 184, 134, 0.14);
+    --danger: #ff8a80;
+    --danger-soft: rgba(240, 82, 70, 0.16);
+    --switch-off: #34445e;
+    --switch-on: #14b886;
+    --button-bg: #15233a;
+    --button-hover: #1b2c47;
+    --shadow: none;
+    color-scheme: dark;
+  }
+}
