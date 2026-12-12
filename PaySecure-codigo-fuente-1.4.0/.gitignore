@@ -52,5 +52,3 @@ coverage/
 # SonarQube
 .sonar/
 
-# Package lock (for extensions, prefer yarn.lock)
-package-lock.json
