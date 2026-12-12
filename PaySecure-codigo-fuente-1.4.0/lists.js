@@ -234,3 +234,20 @@ function isCheckoutUrl(urlString) {
     return false;
   }
 }
+
+// Exportar constantes globalmente para importScripts() en background.js
+// Esto es necesario para Firefox que no soporta importScripts() del mismo modo que Chrome
+(function() {
+  if (typeof self !== "undefined") {
+    self.CATEGORIES = CATEGORIES;
+    self.PAYMENT_DOMAINS = PAYMENT_DOMAINS;
+    self.LOGIN_DOMAINS = LOGIN_DOMAINS;
+    self.ANTIFRAUD_DOMAINS = ANTIFRAUD_DOMAINS;
+    self.FINGERPRINT_KINDS = FINGERPRINT_KINDS;
+    self.TRACKING_COOKIE_PATTERNS = TRACKING_COOKIE_PATTERNS;
+    self.EASYPRIVACY_RULESET = EASYPRIVACY_RULESET;
+    self.RULE_INDEX = RULE_INDEX;
+    self.CHECKOUT_PATTERNS = CHECKOUT_PATTERNS;
+    self.isCheckoutUrl = isCheckoutUrl;
+  }
+})();
