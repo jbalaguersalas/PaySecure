@@ -110,3 +110,14 @@ async function isFeatureAvailable(feature) {
   const status = await checkProStatus();
   return status.isPro;
 }
+
+// Exportar constantes y funciones globalmente para importScripts()
+(function() {
+  if (typeof self !== "undefined") {
+    self.LICENSE_CONFIG = LICENSE_CONFIG;
+    self.PRO_FEATURES = PRO_FEATURES;
+    self.LICENSE_DEFAULTS = LICENSE_DEFAULTS;
+    self.checkProStatus = checkProStatus;
+    self.isFeatureAvailable = isFeatureAvailable;
+  }
+})();

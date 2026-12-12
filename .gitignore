@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+out/
+*.bak
+*.original
+*.before_optimization
+*.min.json
+PaySecure-codigo-fuente-1.4.0/rules/easyprivacy_optimized.json
+PaySecure-codigo-fuente-1.4.0/rules/youtube_specific_rules.json

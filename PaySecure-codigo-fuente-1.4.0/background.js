@@ -365,8 +365,9 @@ async function syncFingerprintScripts() {
     ];
     try {
       await chrome.scripting.registerContentScripts(scripts(common));
-    } catch (error) {
+    } catch {
       // Firefox no conoce "matchOriginAsFallback": lo registramos sin esa opción.
+      // eslint-disable-next-line no-unused-vars
       const { matchOriginAsFallback, ...withoutFallback } = common;
       await chrome.scripting.registerContentScripts(scripts(withoutFallback));
     }
@@ -634,13 +635,15 @@ function tabIdFromNotification(notificationId) {
 }
 
 // (onButtonClicked no existe en Firefox: lo comprobamos antes de usarlo)
-chrome.notifications.onButtonClicked && chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
-  const tabId = tabIdFromNotification(notificationId);
-  chrome.notifications.clear(notificationId);
-  if (tabId !== null && buttonIndex === 0) {
-    openSafeWindow(tabId).catch(() => {});
-  }
-});
+if (chrome.notifications.onButtonClicked) {
+  chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
+    const tabId = tabIdFromNotification(notificationId);
+    chrome.notifications.clear(notificationId);
+    if (tabId !== null && buttonIndex === 0) {
+      openSafeWindow(tabId).catch(() => {});
+    }
+  });
+}
 
 // Pulsar en el cuerpo del aviso también abre la ventana segura.
 chrome.notifications.onClicked.addListener(async (notificationId) => {

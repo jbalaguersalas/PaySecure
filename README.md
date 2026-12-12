@@ -4,7 +4,7 @@ PaySecure es una extensión de navegador que he hecho para comprar online con me
 
 Funciona en Chrome y Edge, y con un script genero también la versión para Firefox. Es software libre con licencia GPLv3.
 
-Todo el código está en la carpeta [`PaySecure-codigo-fuente-10.1.0/`](PaySecure-codigo-fuente-10.1.0). Su [README](PaySecure-codigo-fuente-10.1.0/README.md) explica qué hace cada archivo, cómo actualizar las listas y cómo generar los paquetes para las tiendas.
+Todo el código está en la carpeta [`PaySecure-codigo-fuente-1.4.0/`](PaySecure-codigo-fuente-1.4.0). Su [README](PaySecure-codigo-fuente-1.4.0/README.md) explica qué hace cada archivo, cómo actualizar las listas y cómo generar los paquetes para las tiendas.
 
 ## Qué hace
 
@@ -22,12 +22,12 @@ La extensión no envía datos a ningún sitio. El bloqueo lo hace el propio nave
 
 1. Abre `chrome://extensions` (o `edge://extensions`).
 2. Activa el modo de desarrollador.
-3. Pulsa "Cargar descomprimida" y elige la carpeta `PaySecure-codigo-fuente-10.1.0`.
+3. Pulsa "Cargar descomprimida" y elige la carpeta `PaySecure-codigo-fuente-1.4.0`.
 
 Para regenerar las reglas de EasyPrivacy y crear los ZIP de cada tienda hay dos scripts de Python en `tools/`:
 
 ```bash
-cd PaySecure-codigo-fuente-10.1.0
+cd PaySecure-codigo-fuente-1.4.0
 python tools/build_lists.py      # descarga y convierte EasyPrivacy
 python tools/build_packages.py   # crea en dist/ los ZIP para Firefox y para Chrome/Edge
 ```
