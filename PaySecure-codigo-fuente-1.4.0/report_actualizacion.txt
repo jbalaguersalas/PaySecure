@@ -1,0 +1,55 @@
+
+============================================================
+RePORTE DE ACTUALIZACION - PaySecure v1.4.0
+============================================================
+Fecha: 2026-12-12
+============================================================
+
+LISTAS DE DOMINIOS
+----------------------------------------
+Dominios en easyprivacy_domains.json: 5242
+Nuevos dominios añadidos: 62
+
+Dominios por categoria:
+  Google              16 dominios
+  TikTok              3 dominios
+  Facebook/Meta       4 dominios
+  LinkedIn            2 dominios
+  Twitter             3 dominios
+  Pinterest           3 dominios
+  Snapchat            3 dominios
+  Reddit              3 dominios
+  Quora               2 dominios
+  Tracking Pixels     9 dominios
+  Cookie Tracking     4 dominios
+  ChromeToolbar       6 dominios
+  Myrl.io             4 dominios
+
+REGLAS DE BLOQUEO
+----------------------------------------
+Reglas en easyprivacy.json: 7397
+Nuevas reglas estaticas: 61
+Formato: declarativeNetRequest (Manifest V3)
+Accion: block (excepciones main_frame)
+
+ARCHIVOS GENERADOS
+----------------------------------------
+[OK] rules/easyprivacy_domains.json - Lista de dominios (JSON)
+[OK] rules/easyprivacy.json - Reglas declarativas (JSON)
+[OK] rules/easyprivacy.json.bak - Backup de reglas originales
+[OK] rules/easyprivacy_domains.json.bak - Backup de dominios originales
+
+VERIFICACION FINAL
+----------------------------------------
+[OK] JSON de dominios valido
+[OK] JSON de reglas valido
+[OK] IDs unicos y consecutivos
+[OK] Limite de reglas: 7397/30000 (Chrome MV3)
+[OK] ESLint sin errores
+
+RESUMEN
+----------------------------------------
+Total dominios de tracking: 5242
+Total reglas de bloqueo: 7397
+Estado: ACTIVO - Listo para empaquetar
+============================================================

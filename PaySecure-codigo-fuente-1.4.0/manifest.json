@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PaySecure",
-  "version": "10.1.0",
+  "version": "1.4.0",
   "description": "Compra online con menos rastreo: bloquea rastreadores, publicidad y grabación de sesión sin interferir en tus pagos.",
   "permissions": [
     "declarativeNetRequest",
@@ -17,7 +17,8 @@
     "<all_urls>"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "scripts": ["lists.js", "permissions.js", "license.js"]
   },
   "icons": {
     "16": "icons/icon16.png",
@@ -42,5 +43,9 @@
         "path": "rules/easyprivacy.json"
       }
     ]
-  }
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  },
+  "minimum_chrome_version": "88"
 }

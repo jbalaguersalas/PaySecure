@@ -1,0 +1,36 @@
+{
+  "name": "paysecure",
+  "version": "1.4.0",
+  "description": "Compra online con menos rastreo: bloquea rastreadores, publicidad y grabación de sesión sin interferir en tus pagos",
+  "manifest_version": 3,
+  "private": true,
+  "scripts": {
+    "lint": "eslint .",
+    "security-audit": "npm audit --audit-level high"
+  },
+  "keywords": [
+    "extension",
+    "adblocker",
+    "privacy",
+    "tracker-blocker",
+    "payment-protection"
+  ],
+  "author": "PaySecure Team",
+  "license": "GPL-3.0-or-later",
+  "devDependencies": {
+    "eslint": "^10.17.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jbalaguersalas/paysecure.git"
+  },
+  "bugs": {
+    "url": "https://github.com/jbalaguersalas/paysecure/issues"
+  },
+  "homepage": "https://github.com/jbalaguersalas/paysecure#readme",
+  "main": "background.js",
+  "type": "commonjs"
+}

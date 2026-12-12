@@ -82,3 +82,15 @@ function onSiteAccessChange(callback) {
 function formatNumber(value) {
   return new Intl.NumberFormat("es-ES", { useGrouping: "always" }).format(value);
 }
+
+// Exportar funciones globalmente para importScripts() en popup.js y welcome.js
+(function() {
+  if (typeof self !== "undefined") {
+    self.hasSiteAccess = hasSiteAccess;
+    self.setFeature = setFeature;
+    self.requestFeature = requestFeature;
+    self.disableFeature = disableFeature;
+    self.onSiteAccessChange = onSiteAccessChange;
+    self.formatNumber = formatNumber;
+  }
+})();
