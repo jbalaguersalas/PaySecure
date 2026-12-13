@@ -9,9 +9,9 @@ con el código y se han borrado.
 
 | Archivo | Contenido |
 | --- | --- |
-| `rules/easyprivacy.json` | 4240 reglas (IDs 1–4240): 3727 de bloqueo y 513 de excepción |
-| `rules/easyprivacy_domains.json` | 5532 dominios que se bloquean enteros (los usa la limpieza de cookies): 5515 de `main` más 17 nuevos |
-| `rules/easyprivacy_index.json` | 3727 nombres para el panel (IDs coinciden con las de bloqueo) |
+| `rules/easyprivacy.json` | 4239 reglas (IDs 1–4240, sin el 3514): 3726 de bloqueo y 513 de excepción |
+| `rules/easyprivacy_domains.json` | 5531 dominios que se bloquean enteros (los usa la limpieza de cookies) |
+| `rules/easyprivacy_index.json` | 3726 nombres para el panel (IDs coinciden con las de bloqueo) |
 
 Límite de Chrome MV3: 30 000 reglas estáticas. Estamos muy por debajo.
 
