@@ -47,5 +47,13 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
-  "minimum_chrome_version": "88"
+  "minimum_chrome_version": "88",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "paysecure@jbalaguersalas",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  }
 }
