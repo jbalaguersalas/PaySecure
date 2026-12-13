@@ -19,7 +19,7 @@ Software libre bajo licencia GPLv3.
 | `theme.css` | Colores compartidos por panel y bienvenida |
 | `rules/` | Reglas de EasyPrivacy convertidas (generadas) |
 | `tools/build_lists.py` | Descarga y convierte EasyPrivacy |
-| `tools/build_packages.py` | Genera los ZIP para Firefox y para Chrome/Edge |
+| `tools/build_packages.js` | Genera los ZIP para Firefox y para Chrome/Edge |
 
 ## Actualizar las listas de rastreadores
 
@@ -32,7 +32,7 @@ Hazlo antes de cada nueva versión.
 ## Generar los paquetes para las tiendas
 
 ```
-python tools/build_packages.py
+node tools/build_packages.js
 ```
 
 Crea en `dist/`:
@@ -57,7 +57,7 @@ ventana de pago segura.
    (Buy Me a Coffee, Ko-fi, GitHub Sponsors...). Mientras sea `null`,
    el botón "Invítame a un café" no aparece.
 2. Sube `version` en `manifest.json`.
-3. Ejecuta `python tools/build_lists.py` y después `python tools/build_packages.py`.
+3. Ejecuta `python tools/build_lists.py` y después `node tools/build_packages.js`.
 4. Sube cada ZIP de `dist/` a su tienda.
 5. En Firefox, pega las notas de `NOTAS_REVISORES.md` en "Notes to Reviewer".
 
