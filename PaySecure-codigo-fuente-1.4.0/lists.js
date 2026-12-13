@@ -147,7 +147,8 @@ const PAYMENT_DOMAINS = [
   "pay.google.com", "pay.amazon.com", "payments-amazon.com", "squareup.com",
   "sumup.com", "sequra.com", "aplazame.com", "scalapay.com", "afterpay.com",
   "clearpay.co.uk", "affirm.com", "payu.com", "mercadopago.com",
-  "authorize.net", "cybersource.com", "2checkout.com"
+  "authorize.net", "cybersource.com", "2checkout.com",
+  "gokwik.co", "shopflo.com"
 ];
 
 // ---------- 2b) Servicios de inicio de sesión ----------
