@@ -89,5 +89,13 @@ module.exports = [
       "yoda": "error",
       "wrap-iife": "off"
     }
+  },
+  {
+    // tools/ son scripts que ejecutas tú en la terminal: mostrar
+    // mensajes por consola es su salida normal, no un descuido.
+    files: ["tools/**/*.js"],
+    rules: {
+      "no-console": "off"
+    }
   }
 ];
