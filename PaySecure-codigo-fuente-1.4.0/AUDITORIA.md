@@ -9,27 +9,44 @@ con el código y se han borrado.
 
 | Archivo | Contenido |
 | --- | --- |
-| `rules/easyprivacy.json` | 57 reglas (IDs 70001–70057): 56 de bloqueo y 1 de excepción (YouTube) |
-| `rules/easyprivacy_domains.json` | 5508 dominios que se bloquean enteros (los usa la limpieza de cookies) |
-| `rules/easyprivacy_index.json` | 6806 nombres para el panel |
+| `rules/easyprivacy.json` | 4255 reglas (IDs 1–4255): 3742 de bloqueo y 513 de excepción |
+| `rules/easyprivacy_domains.json` | 3601 dominios que se bloquean enteros (los usa la limpieza de cookies) |
+| `rules/easyprivacy_index.json` | 3742 nombres para el panel (IDs coinciden con las de bloqueo) |
 
 Límite de Chrome MV3: 30 000 reglas estáticas. Estamos muy por debajo.
 
-## Problemas conocidos
+## Cambios realizados
 
-- **El índice no coincide con las reglas.** `easyprivacy_index.json` usa
-  IDs 1–6806, pero las reglas usan 70001–70057. Por eso el panel no muestra
-  el nombre de los rastreadores de EasyPrivacy. Se corrige regenerando el
-  índice con `tools/build_lists.py`, que necesita acceso a internet.
-- Las reglas de bloqueo de EasyPrivacy solo afectan a dominios enteros;
-  las que bloquean una ruta concreta se omiten a propósito (ver `build_lists.py`).
-
-## Limpieza hecha
-
-- Borrados los backups de `rules/` (`*.bak`, `*.original`,
-  `*.before_optimization`, `*.min.json`) y los archivos generados por
-  los scripts antiguos `optimize_rules*.js`.
-- Borrado `rules/youtube_specific_rules.json`: ningún archivo lo cargaba.
-- Los avisos `no-console` de `tools/` se desactivan en `eslint.config.js`,
+- **`gecko.id`** = `paysecure@jbalaguersalas` (mismo ID que la ficha pública de AMO v10.1.0).
+- **`eslint.config.js`**: los avisos `no-console` se desactivan solo en `tools/`,
   porque esos scripts se ejecutan en la terminal. `background.js` solo usa
-  `console.warn`, que ya está permitido.
+  `console.warn`/`console.error`, que ya está permitido.
+- **Borrados** los backups de `rules/` (`*.bak`, `*.original`,
+  `*.before_optimization`, `*.min.json`) y los archivos generados por scripts
+  antiguos `optimize_rules*.js`.
+- **Borrido** `rules/youtube_specific_rules.json`: ningún archivo lo cargaba.
+- **Regenerado** `rules/` con `tools/build_lists.js` (versión Node.js):
+  - `easyprivacy.json`, `easyprivacy_index.json`, `easyprivacy_domains.json`
+    ahora usan IDs secuenciales 1–N.
+  - El índice muestra los nombres correctos para el panel.
+  - Los dominios de redes sociales y analítica nuevos se bloquean automáticamente.
+
+## Listas de rastreadores en `lists.js`
+
+Las categorías siguen usando los dominios de `lists.js`. Los dominios de
+EasyPrivacy se manejan por separado en `rules/easyprivacy_domains.json`
+(y se limpian las cookies de rastreo cuando aparecen).
+
+Dominios de redes sociales añadidos:
+- `analytics.pinterest.com`, `trk.pinterest.com`, `log.pinterest.com`
+- `ad.snapchat.com`, `analytics.snapchat.com`, `tr6.snapchat.com`
+- `analytics-ipv6.tiktokw.us`
+
+Dominios de analítica añadidos:
+- `analytics.segment.com`
+
+## Pendientes/Revisar
+
+- Probar pagos en Firefox antes de publicar.
+- Verificar que el panel muestra los nombres de los rastreadores (el índice
+  ahora coincide con las reglas).
