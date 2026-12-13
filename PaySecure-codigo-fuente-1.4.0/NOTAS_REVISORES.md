@@ -37,4 +37,4 @@ declarativeNetRequest.getMatchedRules and setExtensionActionOptions are
 feature-detected before use (they exist in Chrome; on Firefox the popup
 shows a note instead of the blocked-requests counter).
 
-To build the package: `python tools/build_packages.py`
+To build the package: `node tools/build_packages.js`
