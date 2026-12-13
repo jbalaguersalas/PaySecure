@@ -156,7 +156,8 @@ async function main() {
   // Leer de lists.js los dominios de pago (protegidos) y los nuestros
   const listsJs = fs.readFileSync(path.join(ROOT, "lists.js"), "utf8");
   const paymentText = listsJs.split("const PAYMENT_DOMAINS")[1].split("];")[0];
-  const protected = [...NEVER_BLOCK, ...paymentText.matchAll(/"([a-z0-9.-]+)"/g)].map(m => m[1]);
+  const paymentDomains = [...paymentText.matchAll(/"([a-z0-9.-]+)"/g)].map(m => m[1]);
+  const protected = [...NEVER_BLOCK, ...paymentDomains];
 
   const ownText = listsJs.split("const PAYMENT_DOMAINS")[0];
   // Extraer dominios de las listas propias (grabación de sesión, redes, publicidad, etc.)
