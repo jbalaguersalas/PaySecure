@@ -33,7 +33,10 @@ const CATEGORIES = [
       "connect.facebook.net", "analytics.tiktok.com", "ct.pinterest.com",
       "px.ads.linkedin.com", "snap.licdn.com", "tr.snapchat.com", "sc-static.net",
       "analytics.twitter.com", "static.ads-twitter.com", "alb.reddit.com",
-      "pixel-config.reddit.com", "pixel.quora.com", "q.quora.com"
+      "pixel-config.reddit.com", "pixel.quora.com", "q.quora.com",
+      "analytics.pinterest.com", "trk.pinterest.com", "log.pinterest.com",
+      "ad.snapchat.com", "analytics.snapchat.com", "tr6.snapchat.com",
+      "analytics-ipv6.tiktokw.us"
     ]
   },
   {
@@ -83,7 +86,7 @@ const CATEGORIES = [
       "cdn.amplitude.com", "i.kissmetrics.com", "omtrdc.net", "2o7.net",
       "statcounter.com", "pendo.io", "hit.gemius.pl", "imrworldwide.com",
       "wt-safetag.com", "mmstat.com", "umeng.com", "umengcloud.com", "cnzz.com",
-      "hm.baidu.com"
+      "hm.baidu.com", "analytics.segment.com"
     ]
   },
   {
