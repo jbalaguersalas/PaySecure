@@ -649,7 +649,7 @@ cookieButton.addEventListener("click", async () => {
       : removed + (removed === 1 ? " cookie de rastreo borrada." : " cookies de rastreo borradas.") +
         " Tu carrito y tu sesión siguen intactos.");
   } catch (error) {
-    showMessage("Chrome no permite modificar esta página.", true);
+    showMessage("El navegador no permite modificar esta página.", true);
   } finally {
     cookieButton.disabled = false;
   }
@@ -701,7 +701,7 @@ scanButton.addEventListener("click", async () => {
     }
     actionMessage.append(intro, list);
   } catch (error) {
-    showMessage("Chrome no permite analizar esta página.", true);
+    showMessage("El navegador no permite analizar esta página.", true);
   }
 });
 

@@ -1,4 +1,4 @@
-# Auditoría de PaySecure 10.2.0
+# Auditoría de PaySecure 10.3.0
 
 Cifras comprobadas con los archivos del repositorio. Sustituyen a los
 informes antiguos (`report_final_paysecure.txt`, `report_actualizacion.txt`

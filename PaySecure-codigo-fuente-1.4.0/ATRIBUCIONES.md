@@ -1,7 +1,7 @@
 # Atribuciones y licencias
 
 ## PaySecure
-Copyright (C) 2026 jbalaguersalas.
+Copyright (C) 2026 PaySecure Team.
 
 Este programa es software libre: puedes redistribuirlo y/o modificarlo
 bajo los términos de la Licencia Pública General GNU (GPL) versión 3,

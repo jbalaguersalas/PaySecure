@@ -1,4 +1,4 @@
-# PaySecure: textos para la Chrome Web Store
+# PaySecure: textos para las tiendas de extensiones
 
 ## Descripción corta (máx. 132 caracteres)
 Compra online con menos rastreo: bloquea rastreadores, publicidad y grabación de sesión sin interferir en tus pagos.
@@ -11,7 +11,7 @@ Cada vez que entras en una tienda online, decenas de servicios externos se carga
 
 **Qué hace PaySecure**
 
-- Frena más de 6.000 rastreadores conocidos: una lista propia de 167 servicios seleccionados a mano, más la lista pública EasyPrivacy, mantenida por la comunidad y usada por los principales bloqueadores.
+- Frena más de 3.800 rastreadores conocidos: una lista propia de 175 servicios seleccionados a mano, más la lista pública EasyPrivacy, mantenida por la comunidad y usada por los principales bloqueadores.
 - Filtra la lista pública con criterio: nunca bloquea pasarelas de pago, sistemas antifraude de bancos y tiendas, protecciones anti-bots ni banners de cookies, para que comprar siga funcionando.
 - Detecta el rastreo camuflado: herramientas como Google Analytics o el píxel de Facebook que algunas tiendas sirven desde su propio dominio para esquivar a los bloqueadores.
 - Al no cargarse esos servicios, sus cookies de seguimiento tampoco llegan a crearse.
@@ -33,18 +33,18 @@ Más de 40 pasarelas de pago y métodos de financiación (Stripe, PayPal, Redsys
 
 - Sin cuentas ni registro.
 - Sin servidores: PaySecure no envía ningún dato a ningún sitio.
-- El bloqueo lo hace el propio Chrome a partir de una lista de reglas. La extensión nunca lee lo que escribes ni tus datos de pago.
+- El bloqueo lo hace el propio navegador a partir de una lista de reglas. La extensión nunca lee lo que escribes ni tus datos de pago.
 
 PaySecure reduce el rastreo mientras compras. Ninguna herramienta sustituye al sentido común: compra en tiendas de confianza y revisa siempre la dirección de la web antes de pagar.
 
 ## Permisos, explicados con claridad
 
-Chrome muestra mensajes genéricos al instalar extensiones. Estos son los de PaySecure y para qué se usan:
+El navegador muestra mensajes genéricos al instalar extensiones. El texto exacto cambia según el navegador, pero el permiso es el mismo. Estos son los de PaySecure y para qué se usan:
 
-- **"Bloquear contenido en cualquier página"**: para frenar los rastreadores. El bloqueo lo hace el propio Chrome con una lista de reglas.
-- **"Leer tu historial de navegación"**: Chrome lo muestra porque PaySecure necesita saber cuántos rastreadores ha frenado en cada pestaña (para el contador) y reconocer cuándo llegas a una página de pago (para el aviso). PaySecure no guarda tu historial ni lo envía a ningún sitio.
+- **"Bloquear contenido en cualquier página"**: para frenar los rastreadores. El bloqueo lo hace el propio navegador con una lista de reglas.
+- **"Leer tu historial de navegación"**: el navegador lo muestra porque PaySecure necesita saber cuántos rastreadores ha frenado en cada pestaña (para el contador) y reconocer cuándo llegas a una página de pago (para el aviso). PaySecure no guarda tu historial ni lo envía a ningún sitio.
 - **"Mostrar notificaciones"**: para el aviso opcional al llegar al pago. Puedes apagarlo en Ajustes.
-- **Protección de huella y limpieza automática (opcionales, desactivadas de serie)**: si activas alguna, Chrome te pedirá permiso para "leer y cambiar tus datos en todos los sitios web". Es el mismo mensaje que muestran todas las extensiones que trabajan en cualquier web, uBlock Origin incluida. PaySecure solo lo usa para proteger tu huella y borrar cookies de rastreo; nunca toca las cookies de inicio de sesión (Google, Apple, Facebook, Microsoft, Amazon…). Si desactivas ambas funciones, el permiso se retira automáticamente.
+- **Protección de huella y limpieza automática (opcionales, desactivadas de serie)**: si activas alguna, el navegador te pedirá permiso para "leer y cambiar tus datos en todos los sitios web". Es el mismo mensaje que muestran todas las extensiones que trabajan en cualquier web, uBlock Origin incluida. PaySecure solo lo usa para proteger tu huella y borrar cookies de rastreo; nunca toca las cookies de inicio de sesión (Google, Apple, Facebook, Microsoft, Amazon…). Si desactivas ambas funciones, el permiso se retira automáticamente.
 
 ## Créditos (incluir en la ficha)
 
