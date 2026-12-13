@@ -10,7 +10,7 @@ con el código y se han borrado.
 | Archivo | Contenido |
 | --- | --- |
 | `rules/easyprivacy.json` | 4255 reglas (IDs 1–4255): 3742 de bloqueo y 513 de excepción |
-| `rules/easyprivacy_domains.json` | 3601 dominios que se bloquean enteros (los usa la limpieza de cookies) |
+| `rules/easyprivacy_domains.json` | 3605 dominios que se bloquean enteros (los usa la limpieza de cookies) |
 | `rules/easyprivacy_index.json` | 3742 nombres para el panel (IDs coinciden con las de bloqueo) |
 
 Límite de Chrome MV3: 30 000 reglas estáticas. Estamos muy por debajo.
@@ -44,6 +44,17 @@ Dominios de redes sociales añadidos:
 
 Dominios de analítica añadidos:
 - `analytics.segment.com`
+
+### Mejora v1.4.1 - Auditoría de dominios faltantes
+
+**Corregido**: Añadidos 4 dominios faltantes a `easyprivacy_domains.json`:
+- `analytics.amplitude.com` - analítica Amplitude
+- `analytics.itunes.apple.com` - analítica de iTunes/Apple
+- `api-analytics.magstimconnect.net` - analítica médica/científica
+- `cdn.heapanalytics.com` - analítica Heap
+
+Estos dominios estaban en `easyprivacy_index.json` pero no en `easyprivacy_domains.json`,
+lo que causaba inconsistencia en la limpieza de cookies.
 
 ## Pendientes/Revisar
 
