@@ -6804,5 +6804,15 @@
   "6803": "||[::]^",
   "6804": "jsrdn.com",
   "70001": "youtube.com",
-  "70002": "hotjar.com"
+  "70002": "hotjar.com",
+  "70003": "fingerprintjs.com",
+  "70004": "clientheuristics.net",
+  "70005": "getclientheuristics.com",
+  "70006": "pixel.facebook.com",
+  "70007": "staticxx.facebook.com",
+  "70008": "www.facebook.com",
+  "70009": "analytics.amplitude.com",
+  "70010": "analytics.itunes.apple.com",
+  "70011": "api-analytics.magstimconnect.net",
+  "70012": "cdn.heapanalytics.com"
 }
