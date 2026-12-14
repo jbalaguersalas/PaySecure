@@ -197,6 +197,17 @@ async function main() {
   const seen = new Set();
   const wholeDomains = new Set();
 
+  // Dominios que la limpieza de cookies puede borrar, guardados a mano en tools/cookie_domains_extra.json.
+  // Saltamos los sensibles y los protegidos (pagos, antifraude y login) para no tocar sesiones ni compras.
+  const listOf = (name) => [...listsJs.split("const " + name)[1].split("];")[0].matchAll(/"([a-z0-9.-]+)"/g)].map(m => m[1]);
+  const loginAndFraud = [...listOf("LOGIN_DOMAINS"), ...listOf("ANTIFRAUD_DOMAINS")];
+  const extraDomains = JSON.parse(fs.readFileSync(path.join(__dirname, "cookie_domains_extra.json"), "utf8"));
+  for (const domain of extraDomains) {
+    if (SENSITIVE_WORDS.test(domain)) continue;
+    if (isProtected(domain, [...protected, ...loginAndFraud], true)) continue;
+    wholeDomains.add(domain);
+  }
+
   const stats = { bloqueo: 0, excepciones: 0, protegidas: 0, ya_propias: 0, no_convertibles: 0 };
 
   function add(isAllow, condition, host) {
