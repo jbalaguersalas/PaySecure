@@ -34,7 +34,17 @@ const FIREFOX_MIN_VERSION = "140.0";
 
 // Lo que NO va dentro del paquete (es solo para desarrollo).
 const EXCLUDE_DIRS = new Set(["tools", "dist", "_metadata", "__pycache__", ".git", "node_modules"]);
-const EXCLUDE_FILES = new Set(["README.md", "DESCRIPCION_TIENDA.md", "NOTAS_REVISORES.md", ".DS_Store"]);
+const EXCLUDE_FILES = new Set([
+  "README.md",
+  "DESCRIPCION_TIENDA.md",
+  "NOTAS_REVISORES.md",
+  "AUDITORIA.md",
+  "sonar-project.properties",
+  ".gitignore",
+  ".DS_Store",
+]);
+// Carpetas de configuración de GitHub: no hacen falta dentro de la extensión.
+EXCLUDE_DIRS.add(".github");
 
 // Devuelve los archivos del proyecto que van al paquete, con su ruta relativa.
 // El manifest.json no se copia: se escribe aparte, adaptado a cada tienda.
