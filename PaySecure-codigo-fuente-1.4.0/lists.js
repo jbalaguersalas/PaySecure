@@ -59,7 +59,7 @@ const CATEGORIES = [
       "smilewanted.com", "adscale.de", "yieldlab.net", "plista.com", "id5-sync.com",
       "liadm.com", "adsafeprotected.com", "moatads.com", "doubleverify.com",
       "serving-sys.com", "flashtalking.com", "innovid.com", "zeotap.com",
-      "permutive.com", "smaato.net", "a-mo.net", "advertising.com"
+      "permutive.com", "smaato.net", "a-mo.net", "advertising.com", "scanverify.com"
     ]
   },
   {
@@ -86,7 +86,7 @@ const CATEGORIES = [
       "cdn.amplitude.com", "i.kissmetrics.com", "omtrdc.net", "2o7.net",
       "statcounter.com", "pendo.io", "hit.gemius.pl", "imrworldwide.com",
       "wt-safetag.com", "mmstat.com", "umeng.com", "umengcloud.com", "cnzz.com",
-      "hm.baidu.com", "analytics.segment.com"
+      "hm.baidu.com", "analytics.segment.com", "collect.verify.lnearn.com"
     ]
   },
   {
@@ -147,7 +147,8 @@ const PAYMENT_DOMAINS = [
   "pay.google.com", "pay.amazon.com", "payments-amazon.com", "squareup.com",
   "sumup.com", "sequra.com", "aplazame.com", "scalapay.com", "afterpay.com",
   "clearpay.co.uk", "affirm.com", "payu.com", "mercadopago.com",
-  "authorize.net", "cybersource.com", "2checkout.com"
+  "authorize.net", "cybersource.com", "2checkout.com",
+  "gokwik.co", "shopflo.com"
 ];
 
 // ---------- 2b) Servicios de inicio de sesión ----------

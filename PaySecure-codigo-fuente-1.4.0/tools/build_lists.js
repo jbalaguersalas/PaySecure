@@ -43,7 +43,7 @@ const NEVER_BLOCK = [
   "fingerprint.com", "fpjs.io", "fpapi.io", "seon.io", "verisoul.ai",
   // Protección anti-bots
   "perimeterx.net", "px-cdn.net", "px-cloud.net", "datadome.co", "arkoselabs.com",
-  "hcaptcha.com", "recaptcha.net", "challenges.cloudflare.com", "kasada.io",
+  "hcaptcha.com", "recaptcha.net", "challenges.cloudflare.com", "kasada.io", "cleantalk.org",
   // Banners de consentimiento de cookies
   "cookielaw.org", "onetrust.com", "cookiebot.com", "usercentrics.eu",
   "didomi.io", "trustarc.com", "consensu.org", "iubenda.com", "cookieyes.com",
@@ -59,6 +59,10 @@ const RESOURCE_TYPES = {
 const DOMAIN_ONLY = /^\|\|([a-z0-9.-]+)\^$/;
 const HOST_IN_FILTER = /^\|\|([a-z0-9.-]+)/;
 
+// Reglas que nunca bloqueamos, aunque no sean un dominio exacto (pagos, antifraude, consentimiento).
+// Si una regla simple contiene una de estas palabras, la saltamos: mejor no bloquear que romper una compra.
+const SENSITIVE_WORDS = /fraud|device|insight|datadome|captcha|challenge|consent|cookie|onetrust|cmp|checkout|payment|pay|stripe|paypal|adyen|3ds|verify|nobot/i;
+
 async function download(name) {
   const response = await fetch(BASE_URL + name);
   const text = await response.text();
@@ -73,6 +77,19 @@ function isProtected(host, domains, wholeDomain) {
   return false;
 }
 
+// Reglas simples sin opciones, por ejemplo "||rastreador.com^" o "||rastreador.com/ruta.js".
+function parsePlainLine(line, isAllow) {
+  const hostMatch = line.match(HOST_IN_FILTER);
+  if (!hostMatch) return null;
+
+  const host = hostMatch[1];
+  const condition = line.match(DOMAIN_ONLY)
+    ? { requestDomains: [host] }
+    : { urlFilter: line };
+  if (!isAllow) condition.excludedResourceTypes = ["main_frame"];
+  return [isAllow, condition, host];
+}
+
 function parseLine(line) {
   line = line.trim();
   if (!line || line.startsWith("!") || line.includes("##") || line.includes("#@#") || line.includes("#?#")) {
@@ -81,6 +98,13 @@ function parseLine(line) {
 
   const isAllow = line.startsWith("@@");
   const workingLine = isAllow ? line.slice(2) : line;
+
+  // Aplica a las reglas con y sin opciones: nunca bloqueamos pagos, antifraude ni consentimiento
+  if (!isAllow && SENSITIVE_WORDS.test(workingLine)) return null;
+
+  if (!workingLine.includes("$")) {
+    return parsePlainLine(workingLine, isAllow);
+  }
 
   if (workingLine.includes("$")) {
     const [pattern, options] = workingLine.split("$");
