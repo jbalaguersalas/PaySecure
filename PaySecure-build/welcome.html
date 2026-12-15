@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bienvenido a PaySecure</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+
+  <!-- ===================== CABECERA ===================== -->
+  <header class="hero">
+    <div class="wrap hero-inner">
+      <div class="hero-text">
+        <p class="brand"><img src="icons/icon32.png" alt="">PaySecure</p>
+        <p class="eyebrow">Protección activa</p>
+        <h1>Compra online sin que te sigan.</h1>
+        <p class="lead">Desde ahora, PaySecure frena <strong id="trackerCount">más de 3.800</strong> rastreadores en las webs que visitas. Tus pagos, tu carrito y tus cuentas funcionan como siempre.</p>
+        <div class="actions">
+          <a class="button button-hero" href="media/paysecure-welcome.mp4" target="_blank" rel="noopener">Ver cómo funciona</a>
+          <a class="button button-ghost" href="#activar">Activar protección completa</a>
+        </div>
+      </div>
+
+      <a class="video-card" href="media/paysecure-welcome.mp4" target="_blank" rel="noopener" aria-label="Ver el vídeo de cómo funciona PaySecure">
+        <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
+        <span class="video-caption">Cómo funciona · 20 segundos</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="wrap">
+
+    <!-- ===================== YA ACTIVO ===================== -->
+    <section class="section">
+      <h2 class="section-title">Ya funcionando, sin que hagas nada</h2>
+      <div class="grid-3">
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"/><path d="m9 12 2 2 4-4"/></svg>
+          <h3>Bloqueo de rastreadores</h3>
+          <p>Publicidad, píxeles de redes sociales y grabación de sesión, frenados antes de cargarse.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20M6 15h4"/></svg>
+          <h3>Ventana de pago segura</h3>
+          <p>Al llegar al pago, te ofrecemos terminar la compra en una ventana aparte con protección reforzada.</p>
+        </article>
+        <article class="feature">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          <h3>Pagos siempre funcionando</h3>
+          <p>Bancos, pasarelas de pago y sistemas antifraude nunca se bloquean.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================== ACTIVAR MÁS ===================== -->
+    <section class="section" id="activar">
+      <h2 class="section-title">Activa la protección completa</h2>
+      <p class="section-sub">Dos funciones opcionales que llevan PaySecure al siguiente nivel. Puedes cambiarlas cuando quieras desde los ajustes.</p>
+
+      <div class="grid-2">
+        <article class="option" id="fingerprintCard">
+          <div class="option-head">
+            <svg class="option-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v3a8 8 0 0 1-1.5 4.7"/><path d="M8.5 7.8A5 5 0 0 1 17 11v1.5a12 12 0 0 1-.6 3.8"/><path d="M5 13.5V11a7 7 0 0 1 12.6-4.2"/><path d="M8 11a4 4 0 0 1 8 0v2a15 15 0 0 1-.9 5.1"/><path d="M12 15.5a17 17 0 0 1-2 5"/></svg>
+            <div class="option-title">
+              <h3>Protección de huella digital</h3>
+              <span class="option-status" id="fingerprintStatus">Desactivada</span>
+            </div>
+            <label class="switch" title="Activar o desactivar">
+              <input type="checkbox" id="fingerprintToggle" aria-label="Protección de huella digital">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p>Muchas webs te reconocen sin cookies, midiendo tu navegador: tarjeta gráfica, pantalla, procesador… PaySecure añade un ruido invisible a esas medidas, como hace Brave, para que no puedan seguirte de una tienda a otra.</p>
+          <p class="option-note">Se pausa sola al pagar, para que tu banco te siga reconociendo.</p>
+        </article>
+
+        <article class="option" id="autoCleanCard">
+          <div class="option-head">
+            <svg class="option-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5z"/><path d="M8.5 8.5h.01M16 15.5h.01M12 12h.01M11 17h.01M7 14h.01"/></svg>
+            <div class="option-title">
+              <h3>Limpieza automática de cookies</h3>
+              <span class="option-status" id="autoCleanStatus">Desactivada</span>
+            </div>
+            <label class="switch" title="Activar o desactivar">
+              <input type="checkbox" id="autoCleanToggle" aria-label="Limpieza automática de cookies">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <p>Borra al instante las cookies de rastreo que intentan crear las webs, desde que entras en una tienda hasta que pagas.</p>
+          <p class="option-note">Nunca toca tu carrito ni tus sesiones de Google, Apple, Microsoft, Amazon…</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================== FIJAR EL ICONO ===================== -->
+    <section class="section">
+      <div class="pin">
+        <svg class="pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.4 13.5a2.2 2.2 0 0 0 0-3H18V7a2 2 0 0 0-2-2h-3.5v-.6a2.2 2.2 0 0 0-3 0V5H6a2 2 0 0 0-2 2v3.5h.6a2.2 2.2 0 0 1 0 3H4V17a2 2 0 0 0 2 2h3.5v-.6a2.2 2.2 0 0 1 3 0v.6H16a2 2 0 0 0 2-2v-3.5z"/></svg>
+        <div>
+          <h3>Último paso: fija PaySecure en tu barra</h3>
+          <p>Pulsa el icono de la pieza de puzle, arriba a la derecha del navegador, y después la chincheta junto a PaySecure. Así verás en directo cuántos rastreadores frena en cada web.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Todo ocurre en tu navegador: PaySecure no envía tus datos a ningún servidor.</p>
+    <p>Software libre (GPLv3) · Incluye la lista EasyPrivacy © The EasyList authors.</p>
+  </footer>
+
+  <!-- ===================== AVISO DE PERMISO ===================== -->
+  <dialog id="permissionDialog" class="dialog" aria-labelledby="dialogTitle">
+    <h2 id="dialogTitle">Un paso más</h2>
+    <p>Para actuar en las tiendas que visitas, tu navegador te pedirá un permiso con un mensaje genérico: <em>"leer y cambiar tus datos en todos los sitios web"</em>.</p>
+    <ul class="checks">
+      <li>Es el mismo permiso que usan bloqueadores como uBlock Origin.</li>
+      <li>Todo ocurre dentro de tu navegador: ningún dato sale de él.</li>
+      <li>PaySecure nunca lee lo que escribes ni tus datos de pago.</li>
+      <li>Si desactivas estas funciones, el permiso se retira solo.</li>
+    </ul>
+    <div class="dialog-actions">
+      <button id="dialogCancel" class="button" type="button">Ahora no</button>
+      <button id="dialogContinue" class="button button-primary" type="button">Continuar</button>
+    </div>
+  </dialog>
+
+  <script src="lists.js"></script>
+  <script src="permissions.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

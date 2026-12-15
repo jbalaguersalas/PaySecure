@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PaySecure</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>PaySecure</h1>
+      <p class="tagline">Protección de pagos en el navegador</p>
+    </div>
+    
+    <div class="status">
+      <div class="toggle-container">
+        <label class="switch">
+          <input type="checkbox" id="enable-extension" checked>
+          <span class="slider"></span>
+        </label>
+        <span id="status-text">Activado</span>
+      </div>
+      
+      <div class="options">
+        <label>
+          <input type="checkbox" id="auto-clean" checked>
+          Limpieza automática de cookies de rastreo
+        </label>
+      </div>
+    </div>
+    
+    <div class="stats">
+      <div class="stat">
+        <span id="rules-count">100+</span>
+        <span class="label">Reglas activas</span>
+      </div>
+      <div class="stat">
+        <span id="version">10.4.0</span>
+        <span class="label">Versión</span>
+      </div>
+    </div>
+    
+    <div class="footer">
+      <a href="https://github.com/jbalaguersalas/paysecure" target="_blank">Código fuente</a>
+      <a href="manifest.json" target="_blank">Manifest</a>
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
