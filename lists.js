@@ -136,7 +136,8 @@ const CATEGORIES = [
 const EASYPRIVACY_RULESET = "easyprivacy";
 
 // ---------- 2) LISTA BLANCA: pagos y verificación bancaria ----------
-// Dentro de estas ventanas (y en estas webs) no se bloquea NADA.
+// Nunca se bloquean las peticiones a estos dominios, y en las páginas que
+// están en ellos (main_frame) se apaga el bloqueo. Ver buildRules() en background.js.
 const PAYMENT_DOMAINS = [
   "stripe.com", "stripe.network", "paypal.com", "paypalobjects.com",
   "braintreegateway.com", "braintree-api.com", "adyen.com", "adyenpayments.com",

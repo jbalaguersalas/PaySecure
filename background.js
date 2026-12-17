@@ -20,8 +20,9 @@ if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
 // Las de bloqueo se numeran en lists.js (RULE_INDEX).
 const RULE_IDS = {
   FORCE_HTTPS: 90001,
-  ALLOW_PAYMENTS: 90002,
-  ALLOW_PAUSED_SITES: 90003
+  ALLOW_PAYMENT_PAGES: 90002,
+  ALLOW_PAUSED_SITES: 90003,
+  ALLOW_PAYMENT_REQUESTS: 90004
 };
 
 const BLOCKED_RESOURCE_TYPES = [
@@ -130,14 +131,27 @@ function buildRules(state) {
     rules.push({ id: Number(id), priority: 1, action: { type: "block" }, condition: condition });
   }
 
-  // Pagos: dentro de estas ventanas no se bloquea nada.
+  // Pagos, parte 1: nunca se bloquea una petición HACIA una pasarela
+  // (Stripe, PayPal...), la cargue la web que la cargue. Prioridad 2: gana
+  // a las reglas de bloqueo propias y a las de EasyPrivacy (prioridad 1).
   rules.push({
-    id: RULE_IDS.ALLOW_PAYMENTS,
+    id: RULE_IDS.ALLOW_PAYMENT_REQUESTS,
+    priority: 2,
+    action: { type: "allow" },
+    condition: { requestDomains: PAYMENT_DOMAINS }
+  });
+
+  // Pagos, parte 2: solo cuando la pestaña ESTÁ en la web de la pasarela
+  // se apaga el bloqueo en esa página. Antes también se hacía en sub_frame:
+  // cualquier marco de esos dominios incrustado en otra web se saltaba todo
+  // el bloqueo, incluidos los rastreadores que cargase dentro.
+  rules.push({
+    id: RULE_IDS.ALLOW_PAYMENT_PAGES,
     priority: 2,
     action: { type: "allowAllRequests" },
     condition: {
       requestDomains: PAYMENT_DOMAINS,
-      resourceTypes: ["main_frame", "sub_frame"]
+      resourceTypes: ["main_frame"]
     }
   });
 
