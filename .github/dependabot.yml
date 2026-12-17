@@ -33,7 +33,3 @@ updates:
     allow:
       - dependency-type: "direct"
       - dependency-type: "indirect"
-    ignore:
-      # Ignore non-security updates for GitHub Actions (security alerts will still be raised)
-      - dependency-name: "actions/*"
-        update-types: ["version-update:semver:minor", "version-update:semver:patch"]

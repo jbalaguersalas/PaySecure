@@ -40,10 +40,16 @@ const browserGlobals = {
   ANTIFRAUD_DOMAINS: "readonly",
   FINGERPRINT_KINDS: "readonly",
   TRACKING_COOKIE_PATTERNS: "readonly",
+  isTrackingCookieName: "readonly",
+  isTrackingCookie: "readonly",
+  cleanCookieDomain: "readonly",
+  cookieRemovalDetails: "readonly",
   EASYPRIVACY_RULESET: "readonly",
   RULE_INDEX: "readonly",
   CHECKOUT_PATTERNS: "readonly",
   isCheckoutUrl: "readonly",
+  // Validation.js exports
+  isValidHostname: "readonly",
   // Permissions.js exports
   hasSiteAccess: "readonly",
   setFeature: "readonly",

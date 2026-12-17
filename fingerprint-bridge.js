@@ -21,9 +21,14 @@
   const EVENT_NAME = "ps-" + hash("PaySecure-event|" + DAY).toString(36);
   const ALLOWED = ["Canvas", "WebGL", "Audio", "Procesador", "Memoria", "Idioma", "Pantalla", "Agente de usuario"];
 
+  // Un aviso por tipo y página: la web no puede inundar a la extensión
+  // lanzando el evento en bucle.
+  const sent = new Set();
+
   document.addEventListener(EVENT_NAME, (event) => {
     const kind = String(event.detail);
-    if (ALLOWED.includes(kind)) {
+    if (ALLOWED.includes(kind) && !sent.has(kind)) {
+      sent.add(kind);
       chrome.runtime.sendMessage({ type: "fingerprintAttempt", kind: kind }).catch(() => {});
     }
   });

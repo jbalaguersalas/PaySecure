@@ -9,6 +9,7 @@
  * tú, en tu ordenador, cuando quieras actualizar las listas:
  *
  *     node tools/build_lists.js
+ *     node tools/build_lists.js --force   (acepta cambios grandes de tamaño)
  *
  * Genera tres archivos dentro de la carpeta rules/:
  *   - easyprivacy.json          -> las reglas que usa Chrome
@@ -21,7 +22,18 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = __dirname.substring(0, __dirname.lastIndexOf(path.sep));
-const BASE_URL = "https://raw.githubusercontent.com/easylist/easylist/master/easyprivacy/";
+
+// Versión de EasyList que descargamos: un commit concreto, no la rama "master",
+// para que el resultado sea repetible. Para actualizarla, cambia el commit por
+// uno más reciente (https://github.com/easylist/easylist/commits/master) y
+// revisa el resultado antes de subirlo.
+const EASYLIST_COMMIT = "5db6a37e812c8c514c94c85e4a392a959f85c3e2";
+const BASE_URL = "https://raw.githubusercontent.com/easylist/easylist/" + EASYLIST_COMMIT + "/easyprivacy/";
+
+// Un archivo descargado debe tener al menos tantas reglas como esto para fiarnos de él.
+const MIN_FILTER_LINES = 10;
+// Si el total de reglas cambia más de esto respecto a lo versionado, abortamos (salvo --force).
+const MAX_RULES_CHANGE = 0.2;
 
 // Archivos de EasyPrivacy que usamos (los de terceros: los más seguros)
 const BLOCK_FILES = [
@@ -63,8 +75,30 @@ const SENSITIVE_WORDS = /fraud|device|insight|datadome|captcha|challenge|consent
 
 async function download(name) {
   const response = await fetch(BASE_URL + name);
-  const text = await response.text();
-  return text.split("\n").map(l => l.trim());
+  if (!response.ok) {
+    throw new Error("No se pudo descargar " + name + " (HTTP " + response.status + ")");
+  }
+  const lines = (await response.text()).split("\n").map(l => l.trim());
+  const filterLines = lines.filter(l => l && !l.startsWith("!"));
+  // Una página de error en HTML o un archivo vacío no son una lista de filtros.
+  if (filterLines.length < MIN_FILTER_LINES || filterLines.some(l => l.startsWith("<"))) {
+    throw new Error(name + " no parece una lista de filtros válida");
+  }
+  return lines;
+}
+
+// Compara con las reglas que ya hay en rules/ para detectar descargas raras.
+function checkRuleCount(newCount, rulesFile) {
+  if (!fs.existsSync(rulesFile)) return;
+  const oldCount = JSON.parse(fs.readFileSync(rulesFile, "utf8")).length;
+  if (oldCount === 0) return; // no hay nada con qué comparar
+  const change = Math.abs(newCount - oldCount) / oldCount;
+  if (change > MAX_RULES_CHANGE) {
+    throw new Error(
+      "El número de reglas pasa de " + oldCount + " a " + newCount + " (" + Math.round(change * 100) + " %). " +
+      "Revisa la lista; si es correcto, repite con --force."
+    );
+  }
 }
 
 function isProtected(host, domains, wholeDomain) {
@@ -264,8 +298,11 @@ async function main() {
     }
   }
 
-  // Escribir archivos
+  // Hasta aquí no se ha escrito nada: si algo falla, rules/ queda intacto.
   const rulesDir = path.join(ROOT, "rules");
+  if (!process.argv.includes("--force")) {
+    checkRuleCount(rules.length, path.join(rulesDir, "easyprivacy.json"));
+  }
   if (!fs.existsSync(rulesDir)) fs.mkdirSync(rulesDir);
 
   fs.writeFileSync(path.join(rulesDir, "easyprivacy.json"), JSON.stringify(rules));
@@ -279,4 +316,7 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error("Error:", error.message);
+  process.exitCode = 1;
+});

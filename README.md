@@ -39,6 +39,8 @@ node tools/build_lists.js
 
 Descarga EasyPrivacy y reescribe `rules/easyprivacy.json`, `rules/easyprivacy_index.json` (nombres para el panel) y `rules/easyprivacy_domains.json` (dominios bloqueados enteros, que usa la limpieza de cookies). Los dominios protegidos salen de `lists.js`; los extra para la limpieza de cookies, de `tools/cookie_domains_extra.json`. Hazlo antes de cada versión nueva. Necesita Node 18 o superior.
 
+La descarga está fijada a un commit de EasyList (`EASYLIST_COMMIT` al principio de `tools/build_lists.js`), no a `master`. Para actualizar, cambia ese commit por uno más reciente y revisa el resultado. El script no escribe nada si la descarga falla o no parece una lista de filtros, y aborta si el número de reglas cambia más de un 20 % respecto a lo versionado; si el cambio es correcto, repite con `--force`.
+
 ### Crear los paquetes de las tiendas
 
 ```bash

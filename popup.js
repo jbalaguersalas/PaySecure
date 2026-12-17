@@ -606,6 +606,8 @@ pauseButton.addEventListener("click", async () => {
 });
 
 // Se ejecuta DENTRO de la web. Solo borra cookies con nombre de rastreador.
+// Esta función se copia a la web y no puede usar lists.js: recibe como argumento
+// TRACKING_COOKIE_PATTERNS, los mismos patrones que usa isTrackingCookieName().
 function deleteTrackingCookies(patternSources) {
   const patterns = patternSources.map((source) => new RegExp(source));
   const readNames = () => document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter(Boolean);

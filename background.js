@@ -6,12 +6,13 @@
 // rastreo en cuanto aparecen. Nada sale de tu navegador.
 // =============================================================
 
-// Cargamos las listas (lists.js) y la gestión de licencia (license.js).
+// Cargamos las listas (lists.js), la validación de sitios (src/validation.js)
+// y la gestión de licencia (license.js).
 // - Chrome/Edge: service worker -> los cargamos con importScripts().
-// - Firefox: no existe importScripts(); el manifest ya carga los tres
+// - Firefox: no existe importScripts(); el manifest ya carga todos
 //   archivos en orden ("background.scripts"), así que no hace falta.
 if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
-  importScripts("lists.js", "license.js");
+  importScripts("lists.js", "src/validation.js", "license.js");
 }
 
 // ---------- Constantes ----------
@@ -20,8 +21,9 @@ if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
 // Las de bloqueo se numeran en lists.js (RULE_INDEX).
 const RULE_IDS = {
   FORCE_HTTPS: 90001,
-  ALLOW_PAYMENTS: 90002,
-  ALLOW_PAUSED_SITES: 90003
+  ALLOW_PAYMENT_PAGES: 90002,
+  ALLOW_PAUSED_SITES: 90003,
+  ALLOW_PAYMENT_REQUESTS: 90004
 };
 
 const BLOCKED_RESOURCE_TYPES = [
@@ -54,7 +56,6 @@ fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
     }
   })
   .catch(() => {}); // Si falla, seguimos con nuestra lista
-const COOKIE_REGEXES = TRACKING_COOKIE_PATTERNS.map((source) => new RegExp(source));
 
 // ---------- Configuración ----------
 
@@ -130,14 +131,27 @@ function buildRules(state) {
     rules.push({ id: Number(id), priority: 1, action: { type: "block" }, condition: condition });
   }
 
-  // Pagos: dentro de estas ventanas no se bloquea nada.
+  // Pagos, parte 1: nunca se bloquea una petición HACIA una pasarela
+  // (Stripe, PayPal...), la cargue la web que la cargue. Prioridad 2: gana
+  // a las reglas de bloqueo propias y a las de EasyPrivacy (prioridad 1).
   rules.push({
-    id: RULE_IDS.ALLOW_PAYMENTS,
+    id: RULE_IDS.ALLOW_PAYMENT_REQUESTS,
+    priority: 2,
+    action: { type: "allow" },
+    condition: { requestDomains: PAYMENT_DOMAINS }
+  });
+
+  // Pagos, parte 2: solo cuando la pestaña ESTÁ en la web de la pasarela
+  // se apaga el bloqueo en esa página. Antes también se hacía en sub_frame:
+  // cualquier marco de esos dominios incrustado en otra web se saltaba todo
+  // el bloqueo, incluidos los rastreadores que cargase dentro.
+  rules.push({
+    id: RULE_IDS.ALLOW_PAYMENT_PAGES,
     priority: 2,
     action: { type: "allowAllRequests" },
     condition: {
       requestDomains: PAYMENT_DOMAINS,
-      resourceTypes: ["main_frame", "sub_frame"]
+      resourceTypes: ["main_frame"]
     }
   });
 
@@ -201,46 +215,22 @@ async function applyRules() {
 
 // ---------- Limpieza automática de cookies ----------
 
-function cleanDomain(domain) {
-  return domain.replace(/^\./, "").toLowerCase();
-}
-
 // ¿El dominio coincide con alguno de la lista (o es subdominio)?
 function matchesAny(domain, list) {
   return list.some((item) => domain === item || domain.endsWith("." + item) || item.endsWith("." + domain));
 }
 
-// Una cookie es de rastreo si la pone un dominio rastreador
-// o si su nombre es de un rastreador conocido (_ga, _fbp...).
-function isTrackingCookie(cookie) {
-  const domain = cleanDomain(cookie.domain);
-  // Comprobamos el dominio y todos sus "padres": a.b.tracker.com -> b.tracker.com -> tracker.com
-  const parts = domain.split(".");
-  let fromTracker = false;
-  for (let i = 0; i < parts.length - 1 && !fromTracker; i++) {
-    fromTracker = TRACKER_DOMAINS.has(parts.slice(i).join("."));
-  }
-  return fromTracker || COOKIE_REGEXES.some((regex) => regex.test(cookie.name));
-}
-
 // Nunca tocamos cookies de webs pausadas, pasarelas de pago ni
 // servicios de inicio de sesión (Google, Apple, Facebook...).
 function isProtectedDomain(cookie, state) {
-  const domain = cleanDomain(cookie.domain);
+  const domain = cleanCookieDomain(cookie.domain);
   return matchesAny(domain, state.pausedSites) ||
     matchesAny(domain, PAYMENT_DOMAINS) ||
     LOGIN_DOMAINS.some((d) => domain === d || domain.endsWith("." + d));
 }
 
 async function removeCookie(cookie) {
-  const details = {
-    url: "http" + (cookie.secure ? "s" : "") + "://" + cleanDomain(cookie.domain) + (cookie.path || "/"),
-    name: cookie.name,
-    storeId: cookie.storeId
-  };
-  if (cookie.partitionKey) {
-    details.partitionKey = cookie.partitionKey;
-  }
+  const details = cookieRemovalDetails(cookie);
   try {
     const result = await chrome.cookies.remove(details);
     return result !== null;
@@ -277,7 +267,7 @@ chrome.cookies.onChanged.addListener(async (info) => {
     return;
   }
   const state = await getState();
-  if (isTrackingCookie(info.cookie) && !isProtectedDomain(info.cookie, state)) {
+  if (isTrackingCookie(info.cookie, TRACKER_DOMAINS) && !isProtectedDomain(info.cookie, state)) {
     if (await removeCookie(info.cookie)) {
       countRemoved(1);
     }
@@ -293,7 +283,7 @@ async function sweepAllCookies() {
   const cookies = await chrome.cookies.getAll({});
   let removed = 0;
   for (const cookie of cookies) {
-    if (isTrackingCookie(cookie) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
+    if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
       removed++;
     }
   }
@@ -304,10 +294,6 @@ async function sweepAllCookies() {
 }
 
 // ---------- Mensajes desde el panel ----------
-
-function isValidHostname(hostname) {
-  return typeof hostname === "string" && /^[a-z0-9.-]{1,253}$/i.test(hostname);
-}
 
 async function getStatus() {
   const saved = await chrome.storage.local.get({ cookiesRemoved: 0 });
@@ -381,7 +367,19 @@ async function syncFingerprintScripts() {
 // así ninguno pisa al otro.
 let fingerprintQueue = Promise.resolve();
 
+// El nombre del evento entre fingerprint.js y el puente se calcula con la fecha,
+// así que una web puede lanzarlo ella misma y falsear avisos. No se puede cerrar
+// del todo (ambos scripts solo se comunican por eventos del DOM, que la web ve),
+// así que limitamos el daño: pocos avisos por pestaña y por carga de página.
+const MAX_FINGERPRINT_MESSAGES = 50;
+const fingerprintMessageCount = new Map(); // tabId -> avisos recibidos en esta carga
+
 function recordFingerprint(tabId, kind) {
+  const received = fingerprintMessageCount.get(tabId) || 0;
+  if (received >= MAX_FINGERPRINT_MESSAGES) {
+    return fingerprintQueue;
+  }
+  fingerprintMessageCount.set(tabId, received + 1);
   fingerprintQueue = fingerprintQueue.then(async () => {
     const key = "fp_" + tabId;
     const saved = await chrome.storage.session.get({ [key]: [] });
@@ -401,6 +399,7 @@ async function getFingerprintKinds(tabId) {
 // Al cargar una página nueva, empezamos la cuenta de cero.
 chrome.webNavigation.onCommitted.addListener((details) => {
   if (details.frameId === 0) {
+    fingerprintMessageCount.delete(details.tabId);
     chrome.storage.session.remove("fp_" + details.tabId);
   }
 });
@@ -564,7 +563,7 @@ async function openSafeWindow(tabId) {
     const cookies = await chrome.cookies.getAll({ domain: host });
     let removed = 0;
     for (const cookie of cookies) {
-      if (isTrackingCookie(cookie) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
+      if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
         removed++;
       }
     }
@@ -576,6 +575,7 @@ async function openSafeWindow(tabId) {
 
 // Al cerrar la pestaña, quitamos su protección reforzada.
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  fingerprintMessageCount.delete(tabId);
   const safeTabs = await getSafeTabs();
   if (safeTabs[tabId]) {
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: safeTabs[tabId] });
