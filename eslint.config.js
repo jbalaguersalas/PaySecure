@@ -1,4 +1,3 @@
-// Globals for Node.js (tools/ directory)
 const nodeGlobals = {
   require: "readonly",
   __dirname: "readonly",
@@ -8,9 +7,7 @@ const nodeGlobals = {
   console: "readonly"
 };
 
-// Globals for browser extension context
 const browserGlobals = {
-  // DOM globals
   document: "readonly",
   window: "readonly",
   location: "readonly",
@@ -26,14 +23,12 @@ const browserGlobals = {
   console: "readonly",
   CustomEvent: "readonly",
   URL: "readonly",
-  // Chrome Extension APIs
   chrome: "readonly",
   browser: "readonly",
-  // Service Worker / Background script globals
   self: "readonly",
   importScripts: "readonly",
   fetch: "readonly",
-  // Lists.js exports
+  // Defined by our own scripts, loaded before the ones that use them
   CATEGORIES: "readonly",
   PAYMENT_DOMAINS: "readonly",
   LOGIN_DOMAINS: "readonly",
@@ -48,9 +43,7 @@ const browserGlobals = {
   RULE_INDEX: "readonly",
   CHECKOUT_PATTERNS: "readonly",
   isCheckoutUrl: "readonly",
-  // Validation.js exports
   isValidHostname: "readonly",
-  // Permissions.js exports
   hasSiteAccess: "readonly",
   setFeature: "readonly",
   requestFeature: "readonly",
@@ -93,8 +86,7 @@ module.exports = [
     }
   },
   {
-    // tools/ son scripts que ejecutas tú en la terminal: mostrar
-    // mensajes por consola es su salida normal, no un descuido.
+    // tools/ are terminal scripts: console output is expected.
     files: ["tools/**/*.js"],
     rules: {
       "no-console": "off"
