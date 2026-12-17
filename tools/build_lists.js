@@ -91,6 +91,7 @@ async function download(name) {
 function checkRuleCount(newCount, rulesFile) {
   if (!fs.existsSync(rulesFile)) return;
   const oldCount = JSON.parse(fs.readFileSync(rulesFile, "utf8")).length;
+  if (oldCount === 0) return; // no hay nada con qué comparar
   const change = Math.abs(newCount - oldCount) / oldCount;
   if (change > MAX_RULES_CHANGE) {
     throw new Error(
