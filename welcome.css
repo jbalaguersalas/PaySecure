@@ -1,8 +1,3 @@
-/* =============================================================
-   PaySecure v10 - welcome.css
-   Página de bienvenida. Los colores vienen de theme.css.
-   ============================================================= */
-
 * { box-sizing: border-box; }
 
 body {
@@ -18,7 +13,7 @@ body {
 
 svg { flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- Cabecera ---------- */
+/* Header */
 .hero {
   padding: 40px 0 56px;
   background:
@@ -58,14 +53,14 @@ h1 { margin: 0 0 14px; font-size: 42px; line-height: 1.08; letter-spacing: -0.03
 
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 
-/* Botones de la cabecera */
+/* Header buttons */
 .hero .button-hero { background: var(--accent); border-color: var(--accent); color: #052a1d; }
 .hero .button-hero:hover { filter: brightness(1.06); background: var(--accent); }
 .hero .button-ghost { background: transparent; border-color: rgba(255, 255, 255, 0.35); color: #ffffff; }
 .hero .button-ghost:hover { background: rgba(255, 255, 255, 0.08); }
 .hero .button:focus-visible { outline-color: #ffffff; }
 
-/* Tarjeta del vídeo */
+/* Video card */
 .video-card {
   position: relative;
   flex-shrink: 0;
@@ -108,7 +103,7 @@ h1 { margin: 0 0 14px; font-size: 42px; line-height: 1.08; letter-spacing: -0.03
   backdrop-filter: blur(4px);
 }
 
-/* ---------- Secciones ---------- */
+/* Sections */
 .section { margin-top: 48px; }
 .section-title { margin: 0 0 6px; font-size: 22px; letter-spacing: -0.02em; }
 .section-sub { margin: 0 0 18px; color: var(--muted); }
@@ -128,7 +123,7 @@ h1 { margin: 0 0 14px; font-size: 42px; line-height: 1.08; letter-spacing: -0.03
 .feature h3 { margin: 14px 0 6px; font-size: 16px; }
 .feature p { margin: 0; font-size: 14.5px; color: var(--muted); }
 
-/* ---------- Tarjetas de activación ---------- */
+/* Feature cards */
 .option { transition: border-color 0.2s, box-shadow 0.2s; }
 .option.is-on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .option-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
@@ -160,7 +155,7 @@ h1 { margin: 0 0 14px; font-size: 42px; line-height: 1.08; letter-spacing: -0.03
 .switch input:focus-visible + .slider { outline: 2px solid var(--accent); outline-offset: 3px; }
 .switch input:disabled + .slider { opacity: 0.5; cursor: wait; }
 
-/* ---------- Fijar el icono ---------- */
+/* Pin the icon */
 .pin { display: flex; gap: 16px; align-items: flex-start; }
 .pin-icon { width: 30px; height: 30px; color: var(--accent-text); margin-top: 2px; }
 .pin h3 { margin: 0 0 4px; font-size: 16.5px; }
@@ -169,7 +164,7 @@ h1 { margin: 0 0 14px; font-size: 42px; line-height: 1.08; letter-spacing: -0.03
 .footer { padding-top: 32px; padding-bottom: 48px; font-size: 13.5px; color: var(--muted); }
 .footer p { margin: 0 0 4px; }
 
-/* ---------- Aviso de permiso ---------- */
+/* Permission dialog */
 .dialog {
   width: min(480px, calc(100% - 32px));
   padding: 26px;
@@ -219,7 +214,7 @@ h1 { margin: 0 0 14px; font-size: 42px; line-height: 1.08; letter-spacing: -0.03
 }
 .button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* ---------- Móvil / ventanas estrechas ---------- */
+/* Narrow windows */
 @media (max-width: 860px) {
   .hero-inner { flex-direction: column; align-items: stretch; gap: 32px; }
   .video-card { width: 100%; }

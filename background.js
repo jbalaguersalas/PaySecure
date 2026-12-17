@@ -1,24 +1,11 @@
-// =============================================================
-// PaySecure v10 - background.js (service worker)
-// Funciona "por detrás" aunque el panel esté cerrado.
-// No hace NINGUNA petición a internet: entrega reglas de bloqueo
-// a Chrome y, si activas la limpieza automática, borra cookies de
-// rastreo en cuanto aparecen. Nada sale de tu navegador.
-// =============================================================
-
-// Cargamos las listas (lists.js), la validación de sitios (src/validation.js)
-// y la gestión de licencia (license.js).
-// - Chrome/Edge: service worker -> los cargamos con importScripts().
-// - Firefox: no existe importScripts(); el manifest ya carga todos
-//   archivos en orden ("background.scripts"), así que no hace falta.
+// Chrome/Edge run this as a service worker and load the helpers with importScripts.
+// Firefox has no importScripts in background scripts: the manifest already
+// lists them in order under "background.scripts".
 if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
-  importScripts("lists.js", "src/validation.js", "license.js");
+  importScripts("lists.js", "src/validation.js");
 }
 
-// ---------- Constantes ----------
-
-// Identificadores de las reglas especiales.
-// Las de bloqueo se numeran en lists.js (RULE_INDEX).
+// Fixed ids for the special rules. Blocking rules get theirs from RULE_INDEX in lists.js.
 const RULE_IDS = {
   FORCE_HTTPS: 90001,
   ALLOW_PAYMENT_PAGES: 90002,
@@ -46,8 +33,8 @@ const DEFAULT_STATE = {
 
 const TRACKER_DOMAINS = new Set(CATEGORIES.flatMap((category) => category.domains));
 
-// Añadimos los dominios que EasyPrivacy bloquea ENTEROS (para la limpieza
-// de cookies). Nunca los que solo tienen una ruta bloqueada.
+// Domains EasyPrivacy blocks entirely, for the cookie cleaner.
+// Domains with only some paths blocked are left out.
 fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
   .then((response) => response.json())
   .then((domains) => {
@@ -55,9 +42,7 @@ fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
       TRACKER_DOMAINS.add(domain);
     }
   })
-  .catch(() => {}); // Si falla, seguimos con nuestra lista
-
-// ---------- Configuración ----------
+  .catch(() => {}); // fall back to our own list
 
 let cachedState = null;
 let cachedAccess = null;
@@ -75,7 +60,6 @@ async function saveState(changes) {
   return getState();
 }
 
-// ¿Nos ha dado el usuario permiso para gestionar cookies en todas las webs?
 async function hasSiteAccess() {
   if (cachedAccess === null) {
     cachedAccess = await chrome.permissions.contains(ALL_SITES);
@@ -83,17 +67,16 @@ async function hasSiteAccess() {
   return cachedAccess;
 }
 
-// Si cambia algo guardado o los permisos, olvidamos la copia en memoria.
 chrome.storage.onChanged.addListener(() => { cachedState = null; });
-// Permiso concedido. Si el usuario estaba activando una función
-// (anotada en "pendingFeature"), la activamos aquí: así funciona
-// aunque Chrome haya cerrado el panel al mostrar su aviso.
+// The popup can be closed by the browser's permission prompt (it happens on
+// Windows), so the feature the user was turning on is noted in
+// "pendingFeature" and finished here.
 chrome.permissions.onAdded.addListener(async () => {
   cachedAccess = null;
   const saved = await chrome.storage.session.get({ pendingFeature: null });
   const pending = saved.pendingFeature;
-  // Solo si se pidió hace menos de 2 minutos (evita activar algo que el
-  // usuario pidió hace tiempo y luego descartó).
+  // Only if requested in the last 2 minutes, so an old cancelled request
+  // is not turned on later.
   const recent = pending && Date.now() - pending.at < 2 * 60 * 1000;
   if (recent && ["fingerprint", "autoClean"].includes(pending.feature)) {
     await saveState({ [pending.feature]: true });
@@ -104,17 +87,14 @@ chrome.permissions.onAdded.addListener(async () => {
   await syncFingerprintScripts();
 });
 
-// Permiso retirado (por ejemplo, desde chrome://extensions): apagamos
-// las funciones que dependían de él para que todo quede coherente.
+// Permission removed (e.g. from chrome://extensions): turn off what depended on it.
 chrome.permissions.onRemoved.addListener(async () => {
   cachedAccess = null;
   if (!(await hasSiteAccess())) {
     await saveState({ autoClean: false, fingerprint: false });
   }
-  await applyRules(); // También quita los scripts de huella
+  await applyRules(); // also unregisters the fingerprint scripts
 });
-
-// ---------- Reglas de bloqueo ----------
 
 function buildRules(state) {
   if (!state.enabled) {
@@ -123,7 +103,6 @@ function buildRules(state) {
 
   const rules = [];
 
-  // Una regla de bloqueo por cada rastreador de lists.js
   for (const [id, entry] of Object.entries(RULE_INDEX)) {
     const condition = entry.domain
       ? { requestDomains: [entry.domain], domainType: "thirdParty", resourceTypes: BLOCKED_RESOURCE_TYPES }
@@ -131,9 +110,8 @@ function buildRules(state) {
     rules.push({ id: Number(id), priority: 1, action: { type: "block" }, condition: condition });
   }
 
-  // Pagos, parte 1: nunca se bloquea una petición HACIA una pasarela
-  // (Stripe, PayPal...), la cargue la web que la cargue. Prioridad 2: gana
-  // a las reglas de bloqueo propias y a las de EasyPrivacy (prioridad 1).
+  // Requests to a payment gateway are never blocked, whoever makes them.
+  // Priority 2 beats our own rules and EasyPrivacy (priority 1).
   rules.push({
     id: RULE_IDS.ALLOW_PAYMENT_REQUESTS,
     priority: 2,
@@ -141,10 +119,9 @@ function buildRules(state) {
     condition: { requestDomains: PAYMENT_DOMAINS }
   });
 
-  // Pagos, parte 2: solo cuando la pestaña ESTÁ en la web de la pasarela
-  // se apaga el bloqueo en esa página. Antes también se hacía en sub_frame:
-  // cualquier marco de esos dominios incrustado en otra web se saltaba todo
-  // el bloqueo, incluidos los rastreadores que cargase dentro.
+  // Blocking is only switched off when the tab itself is on the gateway site.
+  // It used to include sub_frame too, but then any gateway iframe embedded in
+  // another site bypassed all blocking, trackers loaded inside it included.
   rules.push({
     id: RULE_IDS.ALLOW_PAYMENT_PAGES,
     priority: 2,
@@ -192,36 +169,30 @@ async function applyRules() {
     addRules: buildRules(state)
   });
 
-  // La lista EasyPrivacy (rules/easyprivacy.json) se enciende y apaga
-  // junto con la protección.
+  // The EasyPrivacy ruleset follows the main switch.
   await chrome.declarativeNetRequest.updateEnabledRulesets(
     state.enabled
       ? { enableRulesetIds: [EASYPRIVACY_RULESET] }
       : { disableRulesetIds: [EASYPRIVACY_RULESET] }
   );
 
-  // Contador en el icono (si el navegador no lo soporta, seguimos sin él).
   try {
     await chrome.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true });
     await chrome.action.setBadgeBackgroundColor({ color: "#0B1F3A" });
     await chrome.action.setBadgeTextColor({ color: "#FFFFFF" });
   } catch (error) {
-    // Firefox antiguo: sin contador en el icono, el panel lo sigue mostrando.
+    // Old Firefox: no badge counter, the popup still shows the count.
   }
 
   await syncFingerprintScripts();
   return state;
 }
 
-// ---------- Limpieza automática de cookies ----------
-
-// ¿El dominio coincide con alguno de la lista (o es subdominio)?
 function matchesAny(domain, list) {
   return list.some((item) => domain === item || domain.endsWith("." + item) || item.endsWith("." + domain));
 }
 
-// Nunca tocamos cookies de webs pausadas, pasarelas de pago ni
-// servicios de inicio de sesión (Google, Apple, Facebook...).
+// Cookies of paused sites, payment gateways and login providers are never touched.
 function isProtectedDomain(cookie, state) {
   const domain = cleanCookieDomain(cookie.domain);
   return matchesAny(domain, state.pausedSites) ||
@@ -244,7 +215,7 @@ async function autoCleanActive() {
   return state.enabled && state.autoClean && (await hasSiteAccess());
 }
 
-// Contador de cookies borradas (se guarda cada segundo, no en cada cookie).
+// Saved at most once a second instead of once per cookie.
 let pendingRemoved = 0;
 let flushTimer = null;
 
@@ -261,7 +232,6 @@ function countRemoved(amount) {
   }, 1000);
 }
 
-// Se ejecuta cada vez que una web crea o cambia una cookie.
 chrome.cookies.onChanged.addListener(async (info) => {
   if (info.removed || !(await autoCleanActive())) {
     return;
@@ -274,7 +244,6 @@ chrome.cookies.onChanged.addListener(async (info) => {
   }
 });
 
-// Barrido completo: borra las cookies de rastreo que ya existían.
 async function sweepAllCookies() {
   if (!(await autoCleanActive())) {
     return 0;
@@ -293,8 +262,6 @@ async function sweepAllCookies() {
   return removed;
 }
 
-// ---------- Mensajes desde el panel ----------
-
 async function getStatus() {
   const saved = await chrome.storage.local.get({ cookiesRemoved: 0 });
   return {
@@ -305,12 +272,8 @@ async function getStatus() {
   };
 }
 
-// =============================================================
-// PROTECCIÓN DE HUELLA DIGITAL
-// =============================================================
-// fingerprint.js se inyecta en las webs SOLO si el usuario la activa
-// y nos da permiso. No se inyecta en pagos, antifraude, inicio de
-// sesión ni webs pausadas.
+// fingerprint.js is only injected when the user turns it on and grants the
+// permission, and never on payment, antifraud, login or paused sites.
 
 const FP_SCRIPT_IDS = ["ps-fingerprint", "ps-fingerprint-bridge"];
 
@@ -352,7 +315,7 @@ async function syncFingerprintScripts() {
     try {
       await chrome.scripting.registerContentScripts(scripts(common));
     } catch {
-      // Firefox no conoce "matchOriginAsFallback": lo registramos sin esa opción.
+      // Firefox does not know matchOriginAsFallback: register without it.
       // eslint-disable-next-line no-unused-vars
       const { matchOriginAsFallback, ...withoutFallback } = common;
       await chrome.scripting.registerContentScripts(scripts(withoutFallback));
@@ -362,17 +325,16 @@ async function syncFingerprintScripts() {
   }
 }
 
-// Intentos de huella detectados en cada pestaña (para el panel).
-// Los guardamos en cola, uno detrás de otro: si llegan dos a la vez,
-// así ninguno pisa al otro.
+// Fingerprint attempts per tab, written one after another so two
+// simultaneous messages cannot overwrite each other.
 let fingerprintQueue = Promise.resolve();
 
-// El nombre del evento entre fingerprint.js y el puente se calcula con la fecha,
-// así que una web puede lanzarlo ella misma y falsear avisos. No se puede cerrar
-// del todo (ambos scripts solo se comunican por eventos del DOM, que la web ve),
-// así que limitamos el daño: pocos avisos por pestaña y por carga de página.
+// The event name shared by fingerprint.js and the bridge is derived from the date,
+// so a page can fire it and fake alerts. That cannot be fully closed (both
+// scripts only talk through DOM events, which the page can see), so the damage
+// is capped: 50 alerts per tab and page load.
 const MAX_FINGERPRINT_MESSAGES = 50;
-const fingerprintMessageCount = new Map(); // tabId -> avisos recibidos en esta carga
+const fingerprintMessageCount = new Map(); // tabId -> alerts received this load
 
 function recordFingerprint(tabId, kind) {
   const received = fingerprintMessageCount.get(tabId) || 0;
@@ -396,7 +358,7 @@ async function getFingerprintKinds(tabId) {
   return saved[key];
 }
 
-// Al cargar una página nueva, empezamos la cuenta de cero.
+// A new page starts the count from zero.
 chrome.webNavigation.onCommitted.addListener((details) => {
   if (details.frameId === 0) {
     fingerprintMessageCount.delete(details.tabId);
@@ -427,10 +389,6 @@ async function handleMessage(message) {
     if (!allowedKeys.includes(message.key) || typeof message.value !== "boolean") {
       return { ok: false, error: "Ajuste no válido" };
     }
-    // Preparado para Pro: hoy todas las funciones están disponibles.
-    if (message.value && !(await isFeatureAvailable(message.key))) {
-      return { ok: false, error: "Función Pro", pro: true };
-    }
     await saveState({ [message.key]: message.value });
     await applyRules();
     if (message.value && (message.key === "autoClean" || message.key === "enabled")) {
@@ -457,7 +415,7 @@ async function handleMessage(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  // Avisos de fingerprint-bridge.js (vienen de una web, así que validamos todo).
+  // Alerts from fingerprint-bridge.js come from a web page, so validate everything.
   if (message && message.type === "fingerprintAttempt") {
     if (sender.tab && FINGERPRINT_KINDS.includes(message.kind)) {
       recordFingerprint(sender.tab.id, message.kind);
@@ -465,8 +423,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  // El resto de mensajes solo se aceptan desde páginas de la propia
-  // extensión (el panel), nunca desde una web.
+  // Everything else is only accepted from the extension's own pages.
   const extensionPage = chrome.runtime.getURL("");
   if (sender.id !== chrome.runtime.id || !sender.url || !sender.url.startsWith(extensionPage)) {
     return false;
@@ -475,21 +432,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   handleMessage(message)
     .then(sendResponse)
     .catch((error) => sendResponse({ ok: false, error: String(error) }));
-  return true; // Responderemos más tarde (asíncrono).
+  return true; // async response
 });
 
-// =============================================================
-// VENTANA DE PAGO SEGURA
-// =============================================================
-// Cuando el usuario llega a una página de pago, PaySecure puede
-// avisarle (opcional). Si acepta, movemos ESA MISMA pestaña a una
-// ventana aparte, sin recargarla (no se pierde el carrito), y le
-// aplicamos protección reforzada solo a ella.
+// On a checkout page the user can move that same tab to its own window
+// without reloading it (the cart is kept), with extra rules for that tab only.
 
-const SAFE_RULE_BASE = 80000; // Números de las reglas de las ventanas seguras
+const SAFE_RULE_BASE = 80000; // first rule id for safe windows
 
-// Pestañas en modo seguro: { tabId: [ids de sus reglas] }.
-// Se guarda en storage.session: se borra solo al cerrar Chrome.
+// Safe tabs as { tabId: [rule ids] }. Session storage clears when the browser closes.
 async function getSafeTabs() {
   const saved = await chrome.storage.session.get({ safeTabs: {} });
   return saved.safeTabs;
@@ -500,11 +451,10 @@ async function isSafeTab(tabId) {
   return Boolean(safeTabs[tabId]);
 }
 
-// Protección reforzada para UNA pestaña (reglas de sesión con tabIds).
 function buildSafeRules(tabId, firstId) {
   return [
     {
-      // 1) Todo lo que cargue la página, siempre cifrado (HTTPS).
+      // Everything the page loads goes over HTTPS
       id: firstId,
       priority: 4,
       action: { type: "upgradeScheme" },
@@ -515,9 +465,8 @@ function buildSafeRules(tabId, firstId) {
       }
     },
     {
-      // 2) Sin balizas ni conexiones permanentes de terceros
-      //    (se usan para seguir lo que haces mientras pagas).
-      //    Las pasarelas de pago quedan fuera de esta regla.
+      // No third-party beacons or websockets (used to follow what you do while paying).
+      // Payment gateways are excluded.
       id: firstId + 1,
       priority: 1,
       action: { type: "block" },
@@ -536,7 +485,6 @@ async function openSafeWindow(tabId) {
   const safeTabs = await getSafeTabs();
 
   if (!safeTabs[tabId]) {
-    // Buscamos números de regla libres.
     const used = new Set(Object.values(safeTabs).flat());
     let firstId = SAFE_RULE_BASE;
     while (used.has(firstId) || used.has(firstId + 1)) {
@@ -548,15 +496,12 @@ async function openSafeWindow(tabId) {
     await chrome.storage.session.set({ safeTabs: safeTabs });
   }
 
-  // Movemos la pestaña a su propia ventana (sin recargarla).
   await chrome.windows.create({ tabId: tabId, focused: true, width: 1100, height: 860 });
 
-  // Marca visual: contador en verde y título especial.
   await chrome.action.setBadgeBackgroundColor({ tabId: tabId, color: "#14B886" });
   await chrome.action.setTitle({ tabId: tabId, title: "PaySecure · Ventana de pago segura" });
 
-  // Si la limpieza automática tiene permiso, limpiamos las cookies de rastreo de esta tienda.
-  // (tab.url solo está disponible si el usuario dio ese permiso)
+  // tab.url is only readable when the user granted the site permission.
   if (tab.url && (await autoCleanActive())) {
     const state = await getState();
     const host = new URL(tab.url).hostname.replace(/^www\./, "");
@@ -573,7 +518,6 @@ async function openSafeWindow(tabId) {
   }
 }
 
-// Al cerrar la pestaña, quitamos su protección reforzada.
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   fingerprintMessageCount.delete(tabId);
   const safeTabs = await getSafeTabs();
@@ -583,8 +527,6 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
     await chrome.storage.session.set({ safeTabs: safeTabs });
   }
 });
-
-// ---------- Aviso al llegar a una página de pago ----------
 
 async function checkForCheckout(details) {
   if (details.frameId !== 0 || !isCheckoutUrl(details.url)) {
@@ -599,7 +541,7 @@ async function checkForCheckout(details) {
     return;
   }
 
-  // Solo avisamos una vez por pestaña y tienda (sin agobiar).
+  // One alert per tab and shop.
   const key = details.tabId + "|" + host;
   const saved = await chrome.storage.session.get({ alerted: [] });
   if (saved.alerted.includes(key)) {
@@ -616,25 +558,24 @@ async function checkForCheckout(details) {
   };
   const id = "pay-" + details.tabId;
   try {
-    // Chrome y Edge: con botones.
     await chrome.notifications.create(id, Object.assign({
       buttons: [{ title: "Abrir ventana segura" }, { title: "Ahora no" }]
     }, notification));
   } catch (error) {
-    // Firefox no admite botones: al pulsar el aviso se abre la ventana segura.
+    // Firefox has no notification buttons: clicking the notification opens the window.
     notification.message = "Pulsa aquí para terminar la compra en una ventana aparte, con protección reforzada. Tu carrito se mantiene.";
     await chrome.notifications.create(id, notification).catch(() => {});
   }
 }
 
 chrome.webNavigation.onCommitted.addListener(checkForCheckout);
-chrome.webNavigation.onHistoryStateUpdated.addListener(checkForCheckout); // Webs de una sola página
+chrome.webNavigation.onHistoryStateUpdated.addListener(checkForCheckout); // single-page apps
 
 function tabIdFromNotification(notificationId) {
   return notificationId.startsWith("pay-") ? Number(notificationId.slice(4)) : null;
 }
 
-// (onButtonClicked no existe en Firefox: lo comprobamos antes de usarlo)
+// onButtonClicked does not exist in Firefox
 if (chrome.notifications.onButtonClicked) {
   chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIndex) => {
     const tabId = tabIdFromNotification(notificationId);
@@ -645,7 +586,6 @@ if (chrome.notifications.onButtonClicked) {
   });
 }
 
-// Pulsar en el cuerpo del aviso también abre la ventana segura.
 chrome.notifications.onClicked.addListener(async (notificationId) => {
   const tabId = tabIdFromNotification(notificationId);
   chrome.notifications.clear(notificationId);
@@ -654,15 +594,11 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
   }
 });
 
-// ---------- Arranque ----------
-
 chrome.runtime.onInstalled.addListener(async (details) => {
   await applyRules();
   await sweepAllCookies();
-  await checkProStatus().catch(() => {});
 
-  // Primera instalación: abrimos la página de bienvenida.
-  // (En las actualizaciones no, para no molestar.)
+  // Welcome page on first install only, not on updates.
   if (details.reason === "install") {
     await chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
   }
@@ -671,5 +607,4 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 chrome.runtime.onStartup.addListener(async () => {
   await applyRules();
   await sweepAllCookies();
-  await checkProStatus().catch(() => {});
 });

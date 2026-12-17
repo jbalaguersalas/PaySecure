@@ -8,7 +8,6 @@
 </head>
 <body data-state="on" data-view="main">
 
-  <!-- ===================== CABECERA ===================== -->
   <header class="topbar">
     <img class="brand-logo" src="icons/icon48.png" alt="">
     <span class="brand-name">PaySecure</span>
@@ -23,7 +22,6 @@
     </div>
   </header>
 
-  <!-- ===================== VISTA PRINCIPAL ===================== -->
   <div id="mainView" class="view">
 
     <section class="hero">
@@ -118,7 +116,6 @@
     </section>
   </div>
 
-  <!-- ===================== VISTA DE AJUSTES ===================== -->
   <div id="settingsView" class="view" hidden>
     <div class="settings-head">
       <button id="backButton" class="icon-button" type="button" aria-label="Volver" title="Volver">
@@ -139,7 +136,7 @@
 
     <section class="card settings">
       <label class="toggle-row" for="enabledToggle">
-        <span class="toggle-label">Protección al comprar<small>Frena <span id="domainCount">—</span> rastreadores conocidos</small></span>
+        <span class="toggle-label">Protección al comprar<small>Frena <span id="domainCount">…</span> rastreadores conocidos</small></span>
         <span class="switch"><input type="checkbox" id="enabledToggle"><span class="slider"></span></span>
       </label>
       <label class="toggle-row" for="paymentAlertToggle">
@@ -160,33 +157,17 @@
       </label>
     </section>
 
-    <section class="card support">
-      <div class="support-head">
-        <span class="support-title">Apoya PaySecure</span>
-        <span id="proBadge" class="pro-badge">Próximamente</span>
-      </div>
-      <p class="support-text">PaySecure es gratuita y de código abierto. Si te resulta útil, puedes apoyar su desarrollo. Pronto llegará una versión Pro con funciones extra.</p>
-      <div class="support-actions">
-        <button id="supportButton" class="button" type="button" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
-          Invítame a un café
-        </button>
-        <button id="welcomeLink" class="link-button" type="button">Ver la guía de bienvenida</button>
-      </div>
-    </section>
-
     <section class="about">
       <p><strong>PaySecure</strong> <span id="versionText"></span> · Software libre (GPLv3)</p>
       <p>Pagos y bancos nunca se bloquean. Todo ocurre en tu navegador: no enviamos datos a ningún servidor.</p>
       <p>La protección de huella se pausa en pagos, antifraude e inicio de sesión para que tu banco te siga reconociendo.</p>
       <p>Incluye la lista EasyPrivacy © The EasyList authors.</p>
+      <button id="welcomeLink" class="link-button" type="button">Ver la guía de bienvenida</button>
     </section>
   </div>
 
-  <!-- En Manifest V3 el JavaScript debe ir en archivos aparte -->
   <script src="lists.js"></script>
   <script src="permissions.js"></script>
-  <script src="license.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

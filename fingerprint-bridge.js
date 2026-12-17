@@ -1,14 +1,9 @@
-// =============================================================
-// PaySecure v9 - fingerprint-bridge.js
-// Puente entre fingerprint.js (dentro de la web) y la extensión.
-// Cuando la web intenta leer tu huella, fingerprint.js lanza un aviso
-// y este archivo se lo pasa a PaySecure para mostrarlo en el panel.
-// Solo envía el TIPO de intento (ej. "Canvas"), nunca datos de la web.
-// =============================================================
+// Relays alerts from fingerprint.js (page world) to the extension. It only sends
+// the kind of attempt (e.g. "Canvas"), never page data.
 (function () {
   "use strict";
 
-  function hash(text) { // Mismo cálculo que fingerprint.js
+  function hash(text) { // same as in fingerprint.js
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) {
       h ^= text.charCodeAt(i);
@@ -21,8 +16,8 @@
   const EVENT_NAME = "ps-" + hash("PaySecure-event|" + DAY).toString(36);
   const ALLOWED = ["Canvas", "WebGL", "Audio", "Procesador", "Memoria", "Idioma", "Pantalla", "Agente de usuario"];
 
-  // Un aviso por tipo y página: la web no puede inundar a la extensión
-  // lanzando el evento en bucle.
+  // One alert per kind and page, so a page cannot flood the extension
+  // by firing the event in a loop.
   const sent = new Set();
 
   document.addEventListener(EVENT_NAME, (event) => {
