@@ -6,12 +6,13 @@
 // rastreo en cuanto aparecen. Nada sale de tu navegador.
 // =============================================================
 
-// Cargamos las listas (lists.js) y la gestión de licencia (license.js).
+// Cargamos las listas (lists.js), la validación de sitios (src/validation.js)
+// y la gestión de licencia (license.js).
 // - Chrome/Edge: service worker -> los cargamos con importScripts().
-// - Firefox: no existe importScripts(); el manifest ya carga los tres
+// - Firefox: no existe importScripts(); el manifest ya carga todos
 //   archivos en orden ("background.scripts"), así que no hace falta.
 if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
-  importScripts("lists.js", "license.js");
+  importScripts("lists.js", "src/validation.js", "license.js");
 }
 
 // ---------- Constantes ----------
@@ -293,10 +294,6 @@ async function sweepAllCookies() {
 }
 
 // ---------- Mensajes desde el panel ----------
-
-function isValidHostname(hostname) {
-  return typeof hostname === "string" && /^[a-z0-9.-]{1,253}$/i.test(hostname);
-}
 
 async function getStatus() {
   const saved = await chrome.storage.local.get({ cookiesRemoved: 0 });

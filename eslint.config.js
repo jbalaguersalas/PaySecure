@@ -48,6 +48,8 @@ const browserGlobals = {
   RULE_INDEX: "readonly",
   CHECKOUT_PATTERNS: "readonly",
   isCheckoutUrl: "readonly",
+  // Validation.js exports
+  isValidHostname: "readonly",
   // Permissions.js exports
   hasSiteAccess: "readonly",
   setFeature: "readonly",
