@@ -39,6 +39,10 @@ const EXCLUDE_FILES = new Set([
   "DESCRIPCION_TIENDA.md",
   "NOTAS_REVISORES.md",
   "sonar-project.properties",
+  "eslint.config.js",
+  "package.json",
+  "package-lock.json",
+  ".nvmrc",
   ".gitignore",
   ".DS_Store",
 ]);
