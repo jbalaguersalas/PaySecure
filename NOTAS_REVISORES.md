@@ -12,7 +12,7 @@ shopping. It makes NO network requests and collects NO data.
 **1. rules/easyprivacy.json, rules/easyprivacy_index.json, rules/easyprivacy_domains.json**
 These are generated files: the public EasyPrivacy list
 (https://github.com/easylist/easylist, GPLv3 / CC BY-SA 3.0) converted
-to declarativeNetRequest format by tools/build_lists.py (included in the
+to declarativeNetRequest format by tools/build_lists.js (included in the
 source repository). Rules affecting payment gateways, anti-fraud and
 login providers are removed so payments keep working.
 

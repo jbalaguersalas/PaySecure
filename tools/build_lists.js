@@ -5,8 +5,6 @@
  * Descarga la lista pública EasyPrivacy y la convierte al formato de
  * reglas de Chrome (declarativeNetRequest).
  *
- * Versión Node.js del script build_lists.py original.
- *
  * IMPORTANTE: este script NO forma parte de la extensión. Lo ejecutas
  * tú, en tu ordenador, cuando quieras actualizar las listas:
  *
