@@ -24,7 +24,7 @@ const LICENSE_CONFIG = {
   // Enlace para apoyar el desarrollo (Buy Me a Coffee, Ko-fi, GitHub
   // Sponsors...). Si es null, el botón no se muestra.
   // CÁMBIALO antes de publicar, por ejemplo:
-  // "https://buymeacoffee.com/TU_USUARIO"
+  // "https://buymeacoffee.com/paysecuredev"
   supportUrl: null,
 
   // Cada cuánto se vuelve a comprobar la licencia (24 horas).
