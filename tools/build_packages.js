@@ -33,12 +33,11 @@ const FIREFOX_ID = "paysecure@jbalaguersalas";
 const FIREFOX_MIN_VERSION = "140.0";
 
 // Lo que NO va dentro del paquete (es solo para desarrollo).
-const EXCLUDE_DIRS = new Set(["tools", "tests", "dist", "_metadata", "__pycache__", ".git", "node_modules"]);
+const EXCLUDE_DIRS = new Set(["tools", "tests", "dist", "_metadata", ".git", "node_modules"]);
 const EXCLUDE_FILES = new Set([
   "README.md",
   "DESCRIPCION_TIENDA.md",
   "NOTAS_REVISORES.md",
-  "AUDITORIA.md",
   "sonar-project.properties",
   ".gitignore",
   ".DS_Store",
