@@ -27,5 +27,8 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
+      - name: Run tests
+        run: npm test
+
       - name: Security audit
         run: npm run security-audit
