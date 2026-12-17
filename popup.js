@@ -1,13 +1,4 @@
-// =============================================================
-// PaySecure v10 - popup.js
-// Controla el panel que aparece al pulsar el icono.
-// Solo habla con background.js y con Chrome. Nunca con internet.
-// Las listas (CATEGORIES, RULE_INDEX, PAYMENT_DOMAINS,
-// TRACKING_COOKIE_PATTERNS, isCheckoutUrl...) vienen de lists.js.
-// Los permisos (requestFeature, disableFeature...) de permissions.js.
-// =============================================================
 
-// ---------- Elementos de la interfaz ----------
 const root = document.documentElement;
 const $ = (id) => document.getElementById(id);
 
@@ -60,24 +51,22 @@ const welcomeLink = $("welcomeLink");
 
 const connectionText = $("connectionText");
 
-// ¿Puede este navegador contar los bloqueos? Chrome y Edge, sí.
-// Firefox no ofrece esa función a las extensiones (la protección
-// funciona igual, solo que sin contador).
+// Firefox does not let extensions read matched rules, so there is no counter
+// there (blocking works the same).
 const CAN_COUNT = typeof chrome.declarativeNetRequest.getMatchedRules === "function";
 
-// Chrome solo deja pedir el detalle de bloqueos 20 veces cada 10 minutos.
-// El número se actualiza al instante (sin límite) y la lista, con calma.
+// Chrome allows getMatchedRules only 20 times per 10 minutes, so the total
+// updates fast (badge text) and the detailed list slowly.
 const LIVE_INTERVAL_MS = 500;
 const DETAIL_INTERVAL_MS = 30000;
 const FIRST_DETAIL_MS = 3000;
 
-// ---------- Datos mientras el panel está abierto ----------
 let state = null;
 let siteAccess = false;
 let cookiesRemoved = 0;
 let safeTab = false;
 let fingerprintKinds = [];
-let pendingFeature = null; // Función que espera el permiso ("autoClean" o "fingerprint")
+let pendingFeature = null; // "autoClean" or "fingerprint", waiting for the permission
 let currentTab = null;
 let currentHost = null;
 let currentIsHttps = false;
@@ -90,7 +79,6 @@ let lastDetailFetch = 0;
 let detailTimer = null;
 let detailFetches = 0;
 
-// ---------- Utilidades ----------
 
 function send(message) {
   return chrome.runtime.sendMessage(message);
@@ -131,7 +119,6 @@ function categoryShort(categoryId) {
   return category ? category.short : "";
 }
 
-// ---------- Vistas: principal y ajustes ----------
 
 function showView(view) {
   const toSettings = view === "settings";
@@ -146,7 +133,6 @@ function showView(view) {
 settingsButton.addEventListener("click", () => showView(document.body.dataset.view === "settings" ? "main" : "settings"));
 backButton.addEventListener("click", () => showView("main"));
 
-// ---------- Modo claro / oscuro ----------
 
 function currentTheme() {
   return root.dataset.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -165,7 +151,6 @@ themeToggle.addEventListener("click", async () => {
   await chrome.storage.local.set({ theme: theme });
 });
 
-// ---------- Pestaña actual ----------
 
 async function loadCurrentTab() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -180,11 +165,10 @@ async function loadCurrentTab() {
       currentIsHttps = url.protocol === "https:";
     }
   } catch (error) {
-    currentHost = null; // Páginas internas de Chrome
+    currentHost = null; // internal browser pages
   }
 }
 
-// ---------- Contador en vivo ----------
 
 async function readLiveTotal() {
   const text = await chrome.action.getBadgeText({ tabId: currentTab.id });
@@ -196,7 +180,7 @@ function renderTotal(animate) {
   totalCount.textContent = formatNumber(liveTotal);
   if (animate) {
     totalCount.classList.remove("bump");
-    void totalCount.offsetWidth; // Reinicia la animación
+    void totalCount.offsetWidth; // force reflow to restart the animation
     totalCount.classList.add("bump");
   }
   renderRefreshHint();
@@ -212,11 +196,10 @@ async function liveTick() {
       scheduleDetailFetch();
     }
   } catch (error) {
-    // La pestaña se ha cerrado o cambiado.
+    // tab closed or changed
   }
 }
 
-// ---------- Lista detallada ----------
 
 function describeRule(rule) {
   if (rule.rulesetId === EASYPRIVACY_RULESET) {
@@ -249,7 +232,7 @@ async function loadCachedDetails() {
       knownRuleIds = new Set(detailItems.map((item) => item.ruleId));
     }
   } catch (error) {
-    // Sin caché: no pasa nada.
+    // no cache, nothing to restore
   }
 }
 
@@ -262,7 +245,7 @@ async function fetchDetails() {
     for (const info of result.rulesMatchedInfo) {
       const entry = describeRule(info.rule);
       if (!entry) {
-        continue; // Reglas especiales o excepciones
+        continue; // special rules and exceptions
       }
       const key = entry.categoryId + "|" + entry.label;
       if (!groups[key]) {
@@ -271,8 +254,7 @@ async function fetchDetails() {
       groups[key].count++;
     }
     detailItems = Object.values(groups).sort((a, b) => b.count - a.count);
-    // Si el navegador no pone el número en el icono (Firefox), el total
-    // sale del detalle.
+    // Firefox has no badge text, so take the total from the list.
     const listed = detailItems.reduce((sum, item) => sum + item.count, 0);
     if (listed > liveTotal) {
       liveTotal = listed;
@@ -282,7 +264,7 @@ async function fetchDetails() {
     knownRuleIds = new Set(detailItems.map((item) => item.ruleId));
     await chrome.storage.session.set({ [cacheKey()]: { url: currentTab.url, items: detailItems } });
   } catch (error) {
-    // Límite de Chrome alcanzado: mantenemos la última lista.
+    // rate limit hit: keep the last list
   }
 }
 
@@ -342,7 +324,6 @@ refreshButton.addEventListener("click", () => {
   fetchDetails();
 });
 
-// ---------- Pintar ----------
 
 function renderHero() {
   const onSite = currentHost !== null;
@@ -395,7 +376,7 @@ function renderCards() {
   pauseButton.disabled = !state.enabled;
 }
 
-// ¿En esta web se pausa la protección de huella? (pagos, antifraude, login)
+// Fingerprint protection is off on payment, antifraud and login sites.
 function fingerprintExemptHere() {
   if (!currentHost) {
     return true;
@@ -459,7 +440,6 @@ function render() {
   renderSettings();
 }
 
-// ---------- Ventana de pago segura ----------
 
 safeWindowButton.addEventListener("click", async () => {
   safeWindowButton.disabled = true;
@@ -468,14 +448,13 @@ safeWindowButton.addEventListener("click", async () => {
     if (!response || !response.ok) {
       throw new Error(response ? response.error : "Sin respuesta");
     }
-    window.close(); // La pestaña ya está en su ventana segura
+    window.close();
   } catch (error) {
     safeWindowButton.disabled = false;
     showMessage("No se pudo abrir la ventana segura. Inténtalo de nuevo.", true);
   }
 });
 
-// ---------- Ajustes ----------
 
 async function changeSetting(key, value) {
   applyStatus(await send({ type: "setSetting", key: key, value: value }));
@@ -498,9 +477,8 @@ bindToggle(enabledToggle, "enabled", "No se pudo cambiar la protección.");
 bindToggle(paymentAlertToggle, "paymentAlert", "No se pudo cambiar el aviso de pago.");
 bindToggle(httpsToggle, "forceHttps", "No se pudo cambiar la conexión segura.");
 
-// Limpieza automática y huella digital comparten el mismo permiso
-// (gestionado en permissions.js). Antes de que Chrome lo pida,
-// lo explicamos con calma en la tarjeta de permiso.
+// Auto clean and fingerprint protection share one permission (permissions.js).
+// We explain it in our own card before the browser asks.
 function askPermissionFor(feature) {
   pendingFeature = feature;
   permissionTitle.textContent = feature === "fingerprint"
@@ -513,7 +491,7 @@ function askPermissionFor(feature) {
 
 async function turnOn(feature) {
   if (await hasSiteAccess()) {
-    applyStatus(await setFeature(feature, true)); // Ya teníamos el permiso
+    applyStatus(await setFeature(feature, true)); // permission already granted
     siteAccess = true;
     render();
   } else {
@@ -530,7 +508,7 @@ async function turnOff(feature) {
 function bindPermissionToggle(toggle, feature) {
   toggle.addEventListener("change", () => {
     const wantOn = toggle.checked;
-    toggle.checked = !wantOn; // El estado real lo pinta render()
+    toggle.checked = !wantOn; // render() draws the real state
     (wantOn ? turnOn(feature) : turnOff(feature)).catch(() => render());
   });
 }
@@ -545,8 +523,8 @@ permissionCancel.addEventListener("click", () => {
   render();
 });
 
-// "Continuar": este clic es el que permite a Chrome mostrar su aviso.
-// requestFeature() pide el permiso sin esperar a nada antes.
+// This click must be what triggers the browser prompt, so requestFeature()
+// asks right away, with no await before it.
 permissionContinue.addEventListener("click", () => {
   const feature = pendingFeature;
   pendingFeature = null;
@@ -559,13 +537,12 @@ permissionContinue.addEventListener("click", () => {
     siteAccess = await hasSiteAccess();
     render();
     if (granted && feature === "fingerprint" && currentTab && currentHost) {
-      chrome.tabs.reload(currentTab.id); // Para proteger ya esta página
+      chrome.tabs.reload(currentTab.id); // protect this page right away
     }
   });
 });
 
-// Si el permiso cambia desde fuera (chrome://extensions, la página de
-// bienvenida...), el panel se actualiza solo.
+// Refresh when the permission changes elsewhere (chrome://extensions, welcome page).
 onSiteAccessChange(async () => {
   siteAccess = await hasSiteAccess();
   await refreshStatus().catch(() => {});
@@ -575,7 +552,6 @@ welcomeLink.addEventListener("click", () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
 });
 
-// ---------- Acciones sobre la web actual ----------
 
 pauseButton.addEventListener("click", async () => {
   try {
@@ -587,9 +563,8 @@ pauseButton.addEventListener("click", async () => {
   }
 });
 
-// Se ejecuta DENTRO de la web. Solo borra cookies con nombre de rastreador.
-// Esta función se copia a la web y no puede usar lists.js: recibe como argumento
-// TRACKING_COOKIE_PATTERNS, los mismos patrones que usa isTrackingCookieName().
+// Runs inside the page, so it cannot use lists.js: the patterns come as an
+// argument (the same ones isTrackingCookieName() uses).
 function deleteTrackingCookies(patternSources) {
   const patterns = patternSources.map((source) => new RegExp(source));
   const readNames = () => document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter(Boolean);
@@ -639,7 +614,7 @@ cookieButton.addEventListener("click", async () => {
   }
 });
 
-// Se ejecuta DENTRO de la web. Lee solo las direcciones de los archivos cargados.
+// Runs inside the page. Only reads the URLs of loaded resources.
 function listExternalServices() {
   const host = location.hostname;
   const base = host.split(".").slice(-2).join(".");
@@ -651,7 +626,7 @@ function listExternalServices() {
         found[domain] = (found[domain] || 0) + 1;
       }
     } catch (error) {
-      // Dirección no válida.
+      // invalid URL
     }
   }
   return Object.entries(found).sort((a, b) => b[1] - a[1]).map((pair) => pair[0]);
@@ -689,7 +664,6 @@ scanButton.addEventListener("click", async () => {
   }
 });
 
-// ---------- Inicio ----------
 
 async function init() {
   try {
@@ -713,7 +687,7 @@ async function init() {
       renderTotal(false);
       await fetchDetails();
       setInterval(liveTick, LIVE_INTERVAL_MS);
-      setInterval(() => refreshStatus().catch(() => {}), 2000); // Huella digital en vivo
+      setInterval(() => refreshStatus().catch(() => {}), 2000); // live fingerprint alerts
     }
   } catch (error) {
     heroTitle.textContent = "Error";
