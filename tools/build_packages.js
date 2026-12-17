@@ -1,22 +1,9 @@
 #!/usr/bin/env node
-/**
- * PaySecure - tools/build_packages.js
- * ===================================
- * Genera los paquetes para cada tienda a partir del MISMO código:
- *
- *     node tools/build_packages.js
- *
- * Crea en la carpeta dist/:
- *   - PaySecure-firefox-X.Y.Z.zip      -> addons.mozilla.org
- *   - PaySecure-chrome-edge-X.Y.Z.zip  -> Chrome Web Store y Edge Add-ons
- *
- * ¿Por qué dos paquetes? Firefox y Chrome no aceptan exactamente el mismo
- * manifest.json: cambian "background" y "browser_specific_settings".
- * El resto del código es el mismo y funciona en los dos.
- *
- * No necesita dependencias: el ZIP se escribe con los módulos de Node.
- * Requiere Node 20.15 o superior (por zlib.crc32).
- */
+// Builds the store packages from the same code:
+//   node tools/build_packages.js
+// dist/ gets a Firefox ZIP and a Chrome/Edge ZIP. They only differ in the
+// manifest ("background" and "browser_specific_settings"). Needs Node 20.15+
+// (zlib.crc32); the ZIP is written with Node's own modules.
 
 const { Buffer } = require("buffer");
 const { deflateRawSync, crc32 } = require("zlib");
@@ -26,13 +13,13 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const DIST = path.join(ROOT, "dist");
 
-// Identificador único en Firefox. ¡No lo cambies una vez publicado!
+// Firefox add-on id. Do not change it once published.
 const FIREFOX_ID = "paysecure@jbalaguersalas";
-// 140 = primera versión que admite "data_collection_permissions",
-// obligatorio en addons.mozilla.org (e incluye todo lo demás que usamos).
+// 140 is the first version supporting "data_collection_permissions",
+// which addons.mozilla.org requires.
 const FIREFOX_MIN_VERSION = "140.0";
 
-// Lo que NO va dentro del paquete (es solo para desarrollo).
+// Development files that stay out of the package.
 const EXCLUDE_DIRS = new Set(["tools", "tests", "dist", "_metadata", ".git", "node_modules"]);
 const EXCLUDE_FILES = new Set([
   "README.md",
@@ -46,11 +33,9 @@ const EXCLUDE_FILES = new Set([
   ".gitignore",
   ".DS_Store",
 ]);
-// Carpetas de configuración de GitHub: no hacen falta dentro de la extensión.
 EXCLUDE_DIRS.add(".github");
 
-// Devuelve los archivos del proyecto que van al paquete, con su ruta relativa.
-// El manifest.json no se copia: se escribe aparte, adaptado a cada tienda.
+// Files for the package, as relative paths. manifest.json is written separately per store.
 function listFiles(dir = ROOT, files = []) {
   for (const name of fs.readdirSync(dir).sort()) {
     if (EXCLUDE_DIRS.has(name) || EXCLUDE_FILES.has(name)) continue;
@@ -67,7 +52,7 @@ function listFiles(dir = ROOT, files = []) {
   return files;
 }
 
-// Firefox no usa service_worker ni importScripts: carga estos scripts en este orden.
+// Firefox has no service worker or importScripts: it loads these in order.
 function firefoxManifest(base) {
   return {
     ...base,
@@ -76,14 +61,14 @@ function firefoxManifest(base) {
       gecko: {
         id: FIREFOX_ID,
         strict_min_version: FIREFOX_MIN_VERSION,
-        // Obligatorio en addons.mozilla.org. PaySecure no recoge ni envía datos.
+        // Required by addons.mozilla.org. PaySecure collects nothing.
         data_collection_permissions: { required: ["none"] },
       },
     },
   };
 }
 
-// Escribe un ZIP válido (formato estándar) con las entradas dadas.
+// Writes a standard ZIP with the given entries.
 function makeZip(entries) {
   const localParts = [];
   const centralParts = [];
@@ -93,11 +78,11 @@ function makeZip(entries) {
     const nameBuffer = Buffer.from(name, "utf8");
     const packed = deflateRawSync(data);
     const checksum = crc32(data);
-    const flags = 0x0800; // nombres en UTF-8
+    const flags = 0x0800; // UTF-8 names
     const method = 8; // deflate
-    const fixedDate = 0x21; // 1 de enero de 1980: el ZIP sale igual en cada build
+    const fixedDate = 0x21; // 1 Jan 1980, so every build gives the same ZIP
 
-    // Cabecera que va delante de cada archivo
+    // local file header
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
     local.writeUInt16LE(20, 4);
@@ -109,7 +94,7 @@ function makeZip(entries) {
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(nameBuffer.length, 26);
 
-    // Cabecera del índice (directorio central) que va al final del ZIP
+    // central directory
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(20, 4);
@@ -130,7 +115,7 @@ function makeZip(entries) {
 
   const centralDirectory = Buffer.concat(centralParts);
 
-  // Cierre del ZIP: cuántos archivos hay y dónde empieza el índice
+  // end of central directory
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(entries.length, 8);

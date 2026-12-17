@@ -1,41 +1,28 @@
 #!/usr/bin/env node
-/**
- * PaySecure - tools/build_lists.js
- * =================================
- * Descarga la lista pública EasyPrivacy y la convierte al formato de
- * reglas de Chrome (declarativeNetRequest).
- *
- * IMPORTANTE: este script NO forma parte de la extensión. Lo ejecutas
- * tú, en tu ordenador, cuando quieras actualizar las listas:
- *
- *     node tools/build_lists.js
- *     node tools/build_lists.js --force   (acepta cambios grandes de tamaño)
- *
- * Genera tres archivos dentro de la carpeta rules/:
- *   - easyprivacy.json          -> las reglas que usa Chrome
- *   - easyprivacy_index.json    -> nombres legibles para el panel
- *   - easyprivacy_domains.json  -> dominios que son rastreadores ENTEROS
- *                                  (los usa la limpieza de cookies)
- */
+// Downloads the public EasyPrivacy list and converts it to declarativeNetRequest
+// rules. Not part of the extension: run it by hand to update the lists.
+//   node tools/build_lists.js
+//   node tools/build_lists.js --force   (accept a big change in size)
+// Writes to rules/: easyprivacy.json (rules), easyprivacy_index.json (labels for
+// the popup) and easyprivacy_domains.json (fully blocked domains, for the cookie cleaner).
 
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = __dirname.substring(0, __dirname.lastIndexOf(path.sep));
 
-// Versión de EasyList que descargamos: un commit concreto, no la rama "master",
-// para que el resultado sea repetible. Para actualizarla, cambia el commit por
-// uno más reciente (https://github.com/easylist/easylist/commits/master) y
-// revisa el resultado antes de subirlo.
+// A fixed EasyList commit instead of master, so the output is reproducible.
+// To update, use a newer commit (https://github.com/easylist/easylist/commits/master)
+// and review the result before committing it.
 const EASYLIST_COMMIT = "5db6a37e812c8c514c94c85e4a392a959f85c3e2";
 const BASE_URL = "https://raw.githubusercontent.com/easylist/easylist/" + EASYLIST_COMMIT + "/easyprivacy/";
 
-// Un archivo descargado debe tener al menos tantas reglas como esto para fiarnos de él.
+// A download with fewer rules than this is not trusted.
 const MIN_FILTER_LINES = 10;
-// Si el total de reglas cambia más de esto respecto a lo versionado, abortamos (salvo --force).
+// Abort if the rule count moves more than this against the committed one (unless --force).
 const MAX_RULES_CHANGE = 0.2;
 
-// Archivos de EasyPrivacy que usamos (los de terceros: los más seguros)
+// EasyPrivacy files in use: the third-party ones, the safest
 const BLOCK_FILES = [
   "easyprivacy_trackingservers.txt",
   "easyprivacy_trackingservers_thirdparty.txt",
@@ -44,17 +31,17 @@ const BLOCK_FILES = [
 ];
 const ALLOW_FILES = ["easyprivacy_allowlist.txt"];
 
-// NUNCA se bloquean, aunque aparezcan en una lista pública
+// Never blocked, even if a public list has them
 const NEVER_BLOCK = [
-  // Antifraude (los bancos y tiendas los usan para aprobar pagos)
+  // Antifraud (banks and shops use it to approve payments)
   "online-metrix.net", "threatmetrix.com", "forter.com", "riskified.com",
   "signifyd.com", "sift.com", "siftscience.com", "kount.com", "kaxsdc.com",
   "iovation.com", "iesnare.com", "accertify.com", "accdab.net", "nudatasecurity.com",
   "fingerprint.com", "fpjs.io", "fpapi.io", "seon.io", "verisoul.ai",
-  // Protección anti-bots
+  // Anti-bot
   "perimeterx.net", "px-cdn.net", "px-cloud.net", "datadome.co", "arkoselabs.com",
   "hcaptcha.com", "recaptcha.net", "challenges.cloudflare.com", "kasada.io", "cleantalk.org",
-  // Banners de consentimiento de cookies
+  // Cookie consent banners
   "cookielaw.org", "onetrust.com", "cookiebot.com", "usercentrics.eu",
   "didomi.io", "trustarc.com", "consensu.org", "iubenda.com", "cookieyes.com",
 ];
@@ -69,8 +56,8 @@ const RESOURCE_TYPES = {
 const DOMAIN_ONLY = /^\|\|([a-z0-9.-]+)\^$/;
 const HOST_IN_FILTER = /^\|\|([a-z0-9.-]+)/;
 
-// Reglas que nunca bloqueamos, aunque no sean un dominio exacto (pagos, antifraude, consentimiento).
-// Si una regla simple contiene una de estas palabras, la saltamos: mejor no bloquear que romper una compra.
+// Rules skipped when they contain one of these words (payments, antifraud, consent):
+// better to miss a tracker than break a purchase.
 const SENSITIVE_WORDS = /fraud|device|insight|datadome|captcha|challenge|consent|cookie|onetrust|cmp|checkout|payment|pay|stripe|paypal|adyen|3ds|verify|nobot/i;
 
 async function download(name) {
@@ -80,18 +67,18 @@ async function download(name) {
   }
   const lines = (await response.text()).split("\n").map(l => l.trim());
   const filterLines = lines.filter(l => l && !l.startsWith("!"));
-  // Una página de error en HTML o un archivo vacío no son una lista de filtros.
+  // An HTML error page or an empty file is not a filter list.
   if (filterLines.length < MIN_FILTER_LINES || filterLines.some(l => l.startsWith("<"))) {
     throw new Error(name + " no parece una lista de filtros válida");
   }
   return lines;
 }
 
-// Compara con las reglas que ya hay en rules/ para detectar descargas raras.
+// Compare with rules/ to catch odd downloads.
 function checkRuleCount(newCount, rulesFile) {
   if (!fs.existsSync(rulesFile)) return;
   const oldCount = JSON.parse(fs.readFileSync(rulesFile, "utf8")).length;
-  if (oldCount === 0) return; // no hay nada con qué comparar
+  if (oldCount === 0) return; // nothing to compare with
   const change = Math.abs(newCount - oldCount) / oldCount;
   if (change > MAX_RULES_CHANGE) {
     throw new Error(
@@ -109,7 +96,7 @@ function isProtected(host, domains, wholeDomain) {
   return false;
 }
 
-// Reglas simples sin opciones, por ejemplo "||rastreador.com^" o "||rastreador.com/ruta.js".
+// Plain rules without options, e.g. "||tracker.com^" or "||tracker.com/path.js".
 function parsePlainLine(line, isAllow) {
   const hostMatch = line.match(HOST_IN_FILTER);
   if (!hostMatch) return null;
@@ -131,7 +118,6 @@ function parseLine(line) {
   const isAllow = line.startsWith("@@");
   const workingLine = isAllow ? line.slice(2) : line;
 
-  // Aplica a las reglas con y sin opciones: nunca bloqueamos pagos, antifraude ni consentimiento
   if (!isAllow && SENSITIVE_WORDS.test(workingLine)) return null;
 
   if (!workingLine.includes("$")) {
@@ -146,7 +132,7 @@ function parseLine(line) {
     const types = [];
     const excludedTypes = [];
 
-    // Expresiones regulares /.../ no las soporta Chrome
+    // Chrome does not support /regex/ rules
     if (pattern.startsWith("/") && pattern.endsWith("/") && pattern.length > 1) {
       return null;
     }
@@ -167,14 +153,14 @@ function parseLine(line) {
         for (const d of name.slice(7).split("|")) {
           const target = d.startsWith("~") ? exclude : include;
           const cleaned = d.startsWith("~") ? d.slice(1) : d;
-          if (cleaned.includes("*")) continue; // Comodines no los soporta Chrome
+          if (cleaned.includes("*")) continue; // wildcards not supported
           target.push(cleaned);
         }
         if (negated || (!include.length && !exclude.length)) return null;
         if (include.length) condition.initiatorDomains = include;
         if (exclude.length) condition.excludedInitiatorDomains = exclude;
       } else {
-        return null; // Opción que no sabemos convertir
+        return null; // option we cannot convert
       }
     }
 
@@ -199,7 +185,7 @@ function parseLine(line) {
     }
 
     if (!condition.requestDomains && !condition.urlFilter && !condition.initiatorDomains) {
-      return null; // Demasiado genérica
+      return null; // too generic
     }
 
     return [isAllow, condition, host];
@@ -209,14 +195,13 @@ function parseLine(line) {
 }
 
 async function main() {
-  // Leer de lists.js los dominios de pago (protegidos) y los nuestros
+  // Read our domains and the protected payment domains from lists.js
   const listsJs = fs.readFileSync(path.join(ROOT, "lists.js"), "utf8");
   const paymentText = listsJs.split("const PAYMENT_DOMAINS")[1].split("];")[0];
   const paymentDomains = [...paymentText.matchAll(/"([a-z0-9.-]+)"/g)].map(m => m[1]);
   const protected = [...NEVER_BLOCK, ...paymentDomains];
 
   const ownText = listsJs.split("const PAYMENT_DOMAINS")[0];
-  // Extraer dominios de las listas propias (grabación de sesión, redes, publicidad, etc.)
   const ownDomainList = [];
   const domainPattern = /"([a-z0-9]+\.?[a-z0-9.-]+\.[a-z]{2,})"/g;
   let match;
@@ -229,8 +214,8 @@ async function main() {
   const seen = new Set();
   const wholeDomains = new Set();
 
-  // Dominios que la limpieza de cookies puede borrar, guardados a mano en tools/cookie_domains_extra.json.
-  // Saltamos los sensibles y los protegidos (pagos, antifraude y login) para no tocar sesiones ni compras.
+  // Extra domains for the cookie cleaner, kept by hand in tools/cookie_domains_extra.json.
+  // Sensitive and protected ones (payments, antifraud, login) are skipped.
   const listOf = (name) => [...listsJs.split("const " + name)[1].split("];")[0].matchAll(/"([a-z0-9.-]+)"/g)].map(m => m[1]);
   const loginAndFraud = [...listOf("LOGIN_DOMAINS"), ...listOf("ANTIFRAUD_DOMAINS")];
   const extraDomains = JSON.parse(fs.readFileSync(path.join(__dirname, "cookie_domains_extra.json"), "utf8"));
@@ -298,7 +283,7 @@ async function main() {
     }
   }
 
-  // Hasta aquí no se ha escrito nada: si algo falla, rules/ queda intacto.
+  // Nothing is written before this point, so a failure leaves rules/ untouched.
   const rulesDir = path.join(ROOT, "rules");
   if (!process.argv.includes("--force")) {
     checkRuleCount(rules.length, path.join(rulesDir, "easyprivacy.json"));
