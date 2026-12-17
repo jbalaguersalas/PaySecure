@@ -1,59 +1,52 @@
 # PaySecure
 
-PaySecure es una extensión de navegador que he hecho para comprar online con menos rastreo. Bloquea rastreadores, publicidad y herramientas que graban la sesión, pero deja pasar todo lo que hace falta para pagar: pasarelas de pago, la verificación del banco y los sistemas antifraude de las tiendas.
+Extensión de navegador (Manifest V3) para comprar online con menos rastreo. Bloquea rastreadores, publicidad y herramientas que graban la sesión, pero deja pasar lo que hace falta para pagar: pasarelas, verificación del banco y antifraude de las tiendas.
 
-Funciona en Chrome y Edge, y con un script genero también la versión para Firefox. Es software libre con licencia GPLv3.
-
-Todo el código está en la carpeta [`PaySecure-codigo-fuente-1.4.0/`](PaySecure-codigo-fuente-1.4.0). Su [README](PaySecure-codigo-fuente-1.4.0/README.md) explica qué hace cada archivo, cómo actualizar las listas y cómo generar los paquetes para las tiendas.
+No envía datos a ningún sitio. El bloqueo lo hace el propio navegador con una lista de reglas (`declarativeNetRequest`).
 
 ## Qué hace
 
-- Bloquea rastreadores con una lista propia y con la lista pública EasyPrivacy. Antes de usar EasyPrivacy le quito las reglas que afectan a pagos, antifraude e inicio de sesión.
-- Muestra en el icono cuántos rastreadores ha frenado en la pestaña, y en el panel cuáles han sido.
-- Enseña qué servicios externos carga cada web.
-- Avisa si una web de pago no usa HTTPS.
-- Opcional: protege la huella digital metiendo un ruido pequeño en lo que las webs usan para reconocerte (Canvas, WebGL, audio, pantalla...). Se apaga en páginas de pago y de inicio de sesión.
-- Opcional: borra las cookies de rastreo en cuanto una web intenta crearlas, sin tocar el carrito ni la sesión.
-- Opcional: al llegar al pago, ofrece terminar la compra en una ventana aparte con más protección.
+- Bloquea rastreadores con una lista propia y con EasyPrivacy. A EasyPrivacy se le quitan antes las reglas que afectan a pagos, antifraude e inicio de sesión.
+- Muestra en el icono cuántos rastreadores ha frenado en la pestaña y cuáles (no disponible en Firefox, que no deja contarlos).
+- Avisa si una web de pago no usa HTTPS y ofrece terminar la compra en una ventana aparte.
+- Opcional: protección de huella digital (Canvas, WebGL, audio, pantalla) y borrado de cookies de rastreo. Ambas piden el permiso de acceso a las webs solo cuando se activan.
 
-La extensión no envía datos a ningún sitio. El bloqueo lo hace el propio navegador a partir de una lista de reglas.
+## Instalación para probarla
 
-## Cómo probarla
+Chrome o Edge:
 
-1. Abre `chrome://extensions` (o `edge://extensions`).
-2. Activa el modo de desarrollador.
-3. Pulsa "Cargar descomprimida" y elige la carpeta `PaySecure-codigo-fuente-1.4.0`.
+1. Abre `chrome://extensions` (o `edge://extensions`) y activa el modo de desarrollador.
+2. Pulsa "Cargar descomprimida" y elige la carpeta del repositorio.
 
-Para regenerar las reglas de EasyPrivacy y crear los ZIP de cada tienda hay dos scripts de Python en `tools/`:
+Firefox (hace falta el paquete, porque su `manifest.json` es distinto):
+
+1. `node tools/build_packages.js`
+2. Abre `about:debugging#/runtime/this-firefox`, pulsa "Cargar complemento temporal" y elige el ZIP de `dist/` (`PaySecure-firefox-X.Y.Z.zip`).
+
+## Desarrollo
 
 ```bash
-cd PaySecure-codigo-fuente-1.4.0
-python tools/build_lists.py      # descarga y convierte EasyPrivacy
-python tools/build_packages.py   # crea en dist/ los ZIP para Firefox y para Chrome/Edge
+npm ci
+npm run lint
+npm test
 ```
 
-## Qué hay en la carpeta
+### Regenerar las reglas de EasyPrivacy
 
-- `manifest.json`: la configuración de la extensión (Manifest V3) y sus permisos.
-- `background.js`: el service worker, con el bloqueo, la limpieza de cookies y la ventana de pago.
-- `lists.js`: las listas de rastreadores, pasarelas de pago, servicios de login y antifraude.
-- `fingerprint.js` y `fingerprint-bridge.js`: la protección de huella.
-- `popup.*` y `welcome.*`: el panel del icono y la página de bienvenida.
-- `DESCRIPCION_TIENDA.md` y `NOTAS_REVISORES.md`: los textos para la ficha de la tienda y para los revisores de Firefox.
-- `ATRIBUCIONES.md` y `LICENSE`: la licencia GPLv3 y los créditos de EasyPrivacy.
+```bash
+node tools/build_lists.js
+```
 
-## He aprendido
+Descarga EasyPrivacy y reescribe `rules/easyprivacy.json`, `rules/easyprivacy_index.json` (nombres para el panel) y `rules/easyprivacy_domains.json` (dominios bloqueados enteros, que usa la limpieza de cookies). Los dominios protegidos salen de `lists.js`; los extra para la limpieza de cookies, de `tools/cookie_domains_extra.json`. Hazlo antes de cada versión nueva. Necesita Node 18 o superior.
 
-**Que bloquear es fácil y lo difícil es no romper nada.** Si bloqueas todo lo que sale en EasyPrivacy, algunas pasarelas de pago o el sistema antifraude de la tienda dejan de funcionar. Por eso mantengo listas de dominios que nunca se bloquean y pauso la protección de huella en el pago.
+### Crear los paquetes de las tiendas
 
-**Cómo bloquea una extensión en Manifest V3.** La extensión no ve las peticiones una a una: le da al navegador una lista de reglas (`declarativeNetRequest`) y el navegador las aplica. Por eso convierto EasyPrivacy a ese formato con un script.
+```bash
+node tools/build_packages.js
+```
 
-**Que Firefox y Chrome no son iguales.** Firefox necesita otro `manifest.json`, no deja contar los bloqueos y sus notificaciones no tienen botones. El script de paquetes genera las dos versiones.
+Crea en `dist/` un ZIP para Firefox (addons.mozilla.org) y otro para Chrome y Edge. Necesita Node 20.15 o superior. El `manifest.json` de Firefox se genera a partir del principal: cambia `background` y añade el identificador de la extensión (`FIREFOX_ID`, que no debe cambiar una vez publicada).
 
-**A pedir solo los permisos que hacen falta.** El permiso para leer todas las webs es opcional: solo lo pido si activas la protección de huella o la limpieza automática, y lo retiro si las apagas.
+## Licencia
 
-## Tecnologías
-
-- JavaScript, HTML y CSS, sin frameworks
-- API de extensiones de Chrome (Manifest V3)
-- Python para los scripts de listas y paquetes
+GPLv3, ver [LICENSE](LICENSE). Las listas de EasyPrivacy son GPLv3 o CC BY-SA 3.0, ver [ATRIBUCIONES.md](ATRIBUCIONES.md). Las notas para los revisores de las tiendas están en [NOTAS_REVISORES.md](NOTAS_REVISORES.md).

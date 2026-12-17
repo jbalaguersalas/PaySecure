@@ -127,7 +127,7 @@ const CATEGORIES = [
     name: "Lista EasyPrivacy",
     short: "EasyPrivacy",
     description: "Rastreadores de la lista pública EasyPrivacy, mantenida por la comunidad",
-    // Sus reglas están en rules/easyprivacy.json (las genera tools/build_lists.py)
+    // Sus reglas están en rules/easyprivacy.json (las genera tools/build_lists.js)
     domains: []
   }
 ];

@@ -17,7 +17,7 @@ PaySecure incluye reglas derivadas de **EasyPrivacy**:
   https://easylist.to/pages/licence.html
 
 **Cambios realizados:** las reglas se han convertido al formato
-declarativeNetRequest de Chrome con `tools/build_lists.py`. Se han
+declarativeNetRequest de Chrome con `tools/build_lists.js`. Se han
 eliminado las reglas que afectan a pasarelas de pago, sistemas
 antifraude, protección anti-bots y gestores de consentimiento de
 cookies, para no interferir en los pagos. Se han omitido las reglas
