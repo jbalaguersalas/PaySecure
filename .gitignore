@@ -1,10 +1,64 @@
+# Dependencies
 node_modules/
+
+# Build outputs
 dist/
 build/
 out/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Environment variables (NEVER commit real secrets!)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Extension specific
+*.crx
+*.xpi
+*.sfsx
+
+# Security - Never commit these!
+*.pem
+*.key
+*.crt
+credentials.json
+secrets.yaml
+secrets.yml
+
+# Coverage reports
+coverage/
+*.lcov
+
+# SonarQube
+.sonar/
+
+
+# Generated rules not shipped
+rules/easyprivacy_optimized.json
+rules/youtube_specific_rules.json
+
+# Backups
 *.bak
 *.original
 *.before_optimization
 *.min.json
-PaySecure-codigo-fuente-1.4.0/rules/easyprivacy_optimized.json
-PaySecure-codigo-fuente-1.4.0/rules/youtube_specific_rules.json
