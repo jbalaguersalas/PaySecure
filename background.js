@@ -55,7 +55,6 @@ fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
     }
   })
   .catch(() => {}); // Si falla, seguimos con nuestra lista
-const COOKIE_REGEXES = TRACKING_COOKIE_PATTERNS.map((source) => new RegExp(source));
 
 // ---------- Configuración ----------
 
@@ -215,46 +214,22 @@ async function applyRules() {
 
 // ---------- Limpieza automática de cookies ----------
 
-function cleanDomain(domain) {
-  return domain.replace(/^\./, "").toLowerCase();
-}
-
 // ¿El dominio coincide con alguno de la lista (o es subdominio)?
 function matchesAny(domain, list) {
   return list.some((item) => domain === item || domain.endsWith("." + item) || item.endsWith("." + domain));
 }
 
-// Una cookie es de rastreo si la pone un dominio rastreador
-// o si su nombre es de un rastreador conocido (_ga, _fbp...).
-function isTrackingCookie(cookie) {
-  const domain = cleanDomain(cookie.domain);
-  // Comprobamos el dominio y todos sus "padres": a.b.tracker.com -> b.tracker.com -> tracker.com
-  const parts = domain.split(".");
-  let fromTracker = false;
-  for (let i = 0; i < parts.length - 1 && !fromTracker; i++) {
-    fromTracker = TRACKER_DOMAINS.has(parts.slice(i).join("."));
-  }
-  return fromTracker || COOKIE_REGEXES.some((regex) => regex.test(cookie.name));
-}
-
 // Nunca tocamos cookies de webs pausadas, pasarelas de pago ni
 // servicios de inicio de sesión (Google, Apple, Facebook...).
 function isProtectedDomain(cookie, state) {
-  const domain = cleanDomain(cookie.domain);
+  const domain = cleanCookieDomain(cookie.domain);
   return matchesAny(domain, state.pausedSites) ||
     matchesAny(domain, PAYMENT_DOMAINS) ||
     LOGIN_DOMAINS.some((d) => domain === d || domain.endsWith("." + d));
 }
 
 async function removeCookie(cookie) {
-  const details = {
-    url: "http" + (cookie.secure ? "s" : "") + "://" + cleanDomain(cookie.domain) + (cookie.path || "/"),
-    name: cookie.name,
-    storeId: cookie.storeId
-  };
-  if (cookie.partitionKey) {
-    details.partitionKey = cookie.partitionKey;
-  }
+  const details = cookieRemovalDetails(cookie);
   try {
     const result = await chrome.cookies.remove(details);
     return result !== null;
@@ -291,7 +266,7 @@ chrome.cookies.onChanged.addListener(async (info) => {
     return;
   }
   const state = await getState();
-  if (isTrackingCookie(info.cookie) && !isProtectedDomain(info.cookie, state)) {
+  if (isTrackingCookie(info.cookie, TRACKER_DOMAINS) && !isProtectedDomain(info.cookie, state)) {
     if (await removeCookie(info.cookie)) {
       countRemoved(1);
     }
@@ -307,7 +282,7 @@ async function sweepAllCookies() {
   const cookies = await chrome.cookies.getAll({});
   let removed = 0;
   for (const cookie of cookies) {
-    if (isTrackingCookie(cookie) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
+    if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
       removed++;
     }
   }
@@ -578,7 +553,7 @@ async function openSafeWindow(tabId) {
     const cookies = await chrome.cookies.getAll({ domain: host });
     let removed = 0;
     for (const cookie of cookies) {
-      if (isTrackingCookie(cookie) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
+      if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
         removed++;
       }
     }

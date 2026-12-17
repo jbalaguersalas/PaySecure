@@ -180,16 +180,57 @@ const ANTIFRAUD_DOMAINS = [
 const FINGERPRINT_KINDS = ["Canvas", "WebGL", "Audio", "Procesador", "Memoria", "Idioma", "Pantalla", "Agente de usuario"];
 
 // ---------- 3) Nombres de cookies de rastreo ----------
-// Las usa el botón "Borrar cookies de rastreo". Son expresiones
-// regulares: "^_ga" significa "empieza por _ga".
-// Nunca tocamos cookies de sesión, carrito o inicio de sesión.
+// Las usa el botón "Borrar cookies de rastreo" y la limpieza automática.
+// Son expresiones regulares: "^_ga" significa "empieza por _ga".
+// Cada patrón apunta a cookies concretas de rastreo: así no tocamos
+// cookies de sesión, carrito o inicio de sesión de las tiendas.
 const TRACKING_COOKIE_PATTERNS = [
-  "^_ga($|_)", "^_gac_", "^_gid$", "^_gat", "^_gcl_", "^__utm", "^_dc_gtm",
-  "^_fbp$", "^_fbc$", "^_uet", "^_ttp$", "^_tt_", "^_pin_unauth$", "^_pinterest_",
-  "^_hj", "^_clck$", "^_clsk$", "^_scid", "^_sctr$", "^_rdt_uuid$", "^li_fat_id$",
-  "^cto_", "^__kla_id$", "^_mkto_trk$", "^hubspotutk$", "^__hs", "^ajs_",
-  "^mp_.*_mixpanel$", "^_lr_", "^_ym_", "^__qca$", "^_cs_", "^AMCV_"
+  "^_ga($|_)", "^_gac_", "^_gid$", "^_gat($|_UA-|_gtag_)", "^_gcl_(au|aw|dc|gb|ag|gs)$",
+  "^__utm[abctvxz]$", "^_dc_gtm_",
+  "^_fbp$", "^_fbc$", "^_uet(sid|vid|msclkid)$", "^_ttp$", "^_tt_enable_cookie$",
+  "^_pin_unauth$", "^_pinterest_ct_ua$",
+  "^_hj([A-Z]|id$)", "^_clck$", "^_clsk$", "^_scid(_r)?$", "^_sctr$", "^_rdt_uuid$", "^li_fat_id$",
+  "^cto_(bundle|lwid|axid|tld_test)$", "^__kla_id$", "^_mkto_trk$", "^hubspotutk$",
+  "^__hs(tc|sc|src)$", "^ajs_(anonymous_id|user_id|group_id)$",
+  "^mp_.*_mixpanel$", "^_lr_", "^_ym_", "^__qca$", "^_cs_(c|id|s|mk)$", "^AMCVS?_"
 ];
+
+const TRACKING_COOKIE_REGEXES = TRACKING_COOKIE_PATTERNS.map((source) => new RegExp(source));
+
+function isTrackingCookieName(name) {
+  return TRACKING_COOKIE_REGEXES.some((regex) => regex.test(name));
+}
+
+// Dominio de una cookie sin el punto inicial y en minúsculas.
+function cleanCookieDomain(domain) {
+  return domain.replace(/^\./, "").toLowerCase();
+}
+
+// Una cookie es de rastreo si la pone un dominio rastreador (o un subdominio
+// suyo) o si su nombre es de un rastreador conocido (_ga, _fbp...).
+function isTrackingCookie(cookie, trackerDomains) {
+  // Probamos el dominio y todos sus "padres": a.b.tracker.com -> b.tracker.com -> tracker.com
+  const parts = cleanCookieDomain(cookie.domain).split(".");
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (trackerDomains.has(parts.slice(i).join("."))) {
+      return true;
+    }
+  }
+  return isTrackingCookieName(cookie.name);
+}
+
+// Datos que necesita chrome.cookies.remove() para borrar exactamente esa cookie.
+function cookieRemovalDetails(cookie) {
+  const details = {
+    url: (cookie.secure ? "https" : "http") + "://" + cleanCookieDomain(cookie.domain) + (cookie.path || "/"),
+    name: cookie.name,
+    storeId: cookie.storeId
+  };
+  if (cookie.partitionKey) {
+    details.partitionKey = cookie.partitionKey;
+  }
+  return details;
+}
 
 // ---------- 4) Índice de reglas ----------
 // Cada rastreador tiene su propia regla con un número único.
@@ -250,6 +291,10 @@ function isCheckoutUrl(urlString) {
     self.ANTIFRAUD_DOMAINS = ANTIFRAUD_DOMAINS;
     self.FINGERPRINT_KINDS = FINGERPRINT_KINDS;
     self.TRACKING_COOKIE_PATTERNS = TRACKING_COOKIE_PATTERNS;
+    self.isTrackingCookieName = isTrackingCookieName;
+    self.isTrackingCookie = isTrackingCookie;
+    self.cleanCookieDomain = cleanCookieDomain;
+    self.cookieRemovalDetails = cookieRemovalDetails;
     self.EASYPRIVACY_RULESET = EASYPRIVACY_RULESET;
     self.RULE_INDEX = RULE_INDEX;
     self.CHECKOUT_PATTERNS = CHECKOUT_PATTERNS;
