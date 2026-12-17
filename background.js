@@ -6,13 +6,12 @@
 // rastreo en cuanto aparecen. Nada sale de tu navegador.
 // =============================================================
 
-// Cargamos las listas (lists.js), la validación de sitios (src/validation.js)
-// y la gestión de licencia (license.js).
+// Cargamos las listas (lists.js) y la validación de sitios (src/validation.js).
 // - Chrome/Edge: service worker -> los cargamos con importScripts().
 // - Firefox: no existe importScripts(); el manifest ya carga todos
 //   archivos en orden ("background.scripts"), así que no hace falta.
 if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
-  importScripts("lists.js", "src/validation.js", "license.js");
+  importScripts("lists.js", "src/validation.js");
 }
 
 // ---------- Constantes ----------
@@ -427,10 +426,6 @@ async function handleMessage(message) {
     if (!allowedKeys.includes(message.key) || typeof message.value !== "boolean") {
       return { ok: false, error: "Ajuste no válido" };
     }
-    // Preparado para Pro: hoy todas las funciones están disponibles.
-    if (message.value && !(await isFeatureAvailable(message.key))) {
-      return { ok: false, error: "Función Pro", pro: true };
-    }
     await saveState({ [message.key]: message.value });
     await applyRules();
     if (message.value && (message.key === "autoClean" || message.key === "enabled")) {
@@ -659,7 +654,6 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
 chrome.runtime.onInstalled.addListener(async (details) => {
   await applyRules();
   await sweepAllCookies();
-  await checkProStatus().catch(() => {});
 
   // Primera instalación: abrimos la página de bienvenida.
   // (En las actualizaciones no, para no molestar.)
@@ -671,5 +665,4 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 chrome.runtime.onStartup.addListener(async () => {
   await applyRules();
   await sweepAllCookies();
-  await checkProStatus().catch(() => {});
 });

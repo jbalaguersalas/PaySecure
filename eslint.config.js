@@ -56,11 +56,7 @@ const browserGlobals = {
   requestFeature: "readonly",
   disableFeature: "readonly",
   onSiteAccessChange: "readonly",
-  formatNumber: "readonly",
-  // License.js exports
-  checkProStatus: "readonly",
-  isFeatureAvailable: "readonly",
-  LICENSE_CONFIG: "readonly"
+  formatNumber: "readonly"
 };
 
 module.exports = [

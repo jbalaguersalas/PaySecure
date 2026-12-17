@@ -5,7 +5,6 @@
 // Las listas (CATEGORIES, RULE_INDEX, PAYMENT_DOMAINS,
 // TRACKING_COOKIE_PATTERNS, isCheckoutUrl...) vienen de lists.js.
 // Los permisos (requestFeature, disableFeature...) de permissions.js.
-// La licencia (checkProStatus, LICENSE_CONFIG) de license.js.
 // =============================================================
 
 // ---------- Elementos de la interfaz ----------
@@ -57,8 +56,6 @@ const autoCleanText = $("autoCleanText");
 const httpsToggle = $("httpsToggle");
 const domainCount = $("domainCount");
 const versionText = $("versionText");
-const supportButton = $("supportButton");
-const proBadge = $("proBadge");
 const welcomeLink = $("welcomeLink");
 
 const connectionText = $("connectionText");
@@ -574,21 +571,6 @@ onSiteAccessChange(async () => {
   await refreshStatus().catch(() => {});
 });
 
-// ---------- Apoyar el desarrollo / Pro ----------
-
-async function renderSupport() {
-  supportButton.hidden = !LICENSE_CONFIG.supportUrl;
-  const status = await checkProStatus().catch(() => ({ isPro: false }));
-  proBadge.textContent = status.isPro ? "Pro activo" : "Próximamente";
-  proBadge.classList.toggle("is-pro", status.isPro);
-}
-
-supportButton.addEventListener("click", () => {
-  if (LICENSE_CONFIG.supportUrl) {
-    chrome.tabs.create({ url: LICENSE_CONFIG.supportUrl });
-  }
-});
-
 welcomeLink.addEventListener("click", () => {
   chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") });
 });
@@ -714,7 +696,6 @@ async function init() {
     const saved = await chrome.storage.local.get({ theme: null });
     applyTheme(saved.theme || currentTheme());
     versionText.textContent = chrome.runtime.getManifest().version;
-    renderSupport();
 
     await loadCurrentTab();
     await refreshStatus();
