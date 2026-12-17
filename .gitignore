@@ -52,7 +52,6 @@ coverage/
 # SonarQube
 .sonar/
 
-
 # Generated rules not shipped
 rules/easyprivacy_optimized.json
 rules/youtube_specific_rules.json
