@@ -1,21 +1,10 @@
-// =============================================================
-// PaySecure v9 - fingerprint.js
-// Protección contra la huella digital del navegador.
-//
-// Se ejecuta DENTRO de cada web (mundo "MAIN"), antes que sus scripts.
-// No bloquea nada: añade un "ruido" mínimo e invisible a los datos que
-// se usan para identificarte (como hace Brave). El ruido es:
-//   - estable dentro de una misma web durante el día (no rompe nada)
-//   - distinto en cada web (no pueden reconocerte de una tienda a otra)
-//
-// No se ejecuta en páginas de pago, pasarelas, antifraude ni inicio de
-// sesión: los bancos usan estos datos para confirmar que eres tú.
-// Este archivo no envía nada a ningún servidor.
-// =============================================================
+// Runs in the page (MAIN world) before its own scripts. It adds tiny noise to the
+// values used for fingerprinting, as Brave does. The noise is stable within a site
+// for a day, so nothing breaks, and different on every site, so shops cannot link you.
 (function () {
   "use strict";
 
-  // ---------- 0) ¿Estamos en una página de pago? Entonces no hacemos nada ----------
+  // Do nothing on checkout pages: banks use these values to confirm it is you.
   const CHECKOUT = [
     /(^|\/)(checkout|checkouts|payment|payments|pago|pagos|pagar|caja|finalizar-?compra|tramitar-?pedido|realizar-?pedido|onepage|secure-checkout)(\/|$|[?.#_])/,
     /\/order\/confirm/, /\/buy\/spc/, /\/trade\/confirm/, /\/cart\/checkout/
@@ -29,8 +18,7 @@
     return;
   }
 
-  // ---------- 1) Semilla: distinta por web y por día ----------
-  function hash(text) { // FNV-1a de 32 bits
+  function hash(text) { // 32-bit FNV-1a
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) {
       h ^= text.charCodeAt(i);
@@ -43,7 +31,7 @@
   const SEED = hash("PaySecure|" + SITE + "|" + DAY);
   const EVENT_NAME = "ps-" + hash("PaySecure-event|" + DAY).toString(36);
 
-  // Número "aleatorio" pero repetible para cada posición i.
+  // Repeatable pseudo-random number for position i.
   function noise(i) {
     let x = (SEED ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
     x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b) >>> 0;
@@ -52,7 +40,7 @@
     return x >>> 0;
   }
 
-  // ---------- 2) Avisar a la extensión (una vez por tipo) ----------
+  // Tell the extension about each kind of attempt only once.
   const reported = new Set();
   function report(kind) {
     if (reported.has(kind)) {
@@ -62,11 +50,10 @@
     try {
       document.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: kind }));
     } catch (error) {
-      // Sin documento todavía: no pasa nada.
+      // no document yet
     }
   }
 
-  // ---------- 3) Herramientas para cambiar funciones sin que se note ----------
   const installed = new WeakSet();
 
   function install(win) {
@@ -75,9 +62,9 @@
     }
     installed.add(win);
 
-    const originals = new WeakMap(); // función falsa -> original
+    const originals = new WeakMap(); // fake function -> original
 
-    // Que nuestras funciones digan "[native code]" como las de verdad.
+    // Make our functions print "[native code]" like the real ones.
     const FnProto = win.Function.prototype;
     const nativeToString = FnProto.toString;
     const toStringProxy = new Proxy(nativeToString, {
@@ -90,8 +77,7 @@
       value: toStringProxy, writable: true, configurable: true, enumerable: false
     });
 
-    // Crea una función con el mismo nombre y longitud que la original,
-    // y sin "prototype" (como las funciones nativas).
+    // Same name and length as the original, and no prototype (like native functions).
     function disguise(fake, original) {
       Object.defineProperty(fake, "name", { value: original.name });
       Object.defineProperty(fake, "length", { value: original.length });
@@ -117,12 +103,11 @@
       Object.defineProperty(proto, name, Object.assign({}, desc, { get: fake }));
     }
 
-    // ---------- CANVAS ----------
-    // Cambia el último bit de ~1 de cada 64 píxeles visibles. Invisible al ojo.
+    // Flips the last bit of about 1 in 64 visible pixels.
     function farblePixels(data) {
       for (let i = 0; i < data.length; i += 4) {
         if (data[i + 3] === 0) {
-          continue; // No tocamos píxeles transparentes
+          continue; // leave transparent pixels alone
         }
         const n = noise(i >> 2);
         if ((n & 63) === 0) {
@@ -144,12 +129,12 @@
       }
     }).getImageData);
 
-    // Para exportar (toDataURL / toBlob) trabajamos sobre una copia.
+    // toDataURL and toBlob work on a copy.
     function farbledCopy(canvas) {
       const w = canvas.width;
       const h = canvas.height;
       if (!w || !h || w * h > 4000000 || !originalGetImageData) {
-        return null; // Vacío o enorme (editores de imagen): no tocamos
+        return null; // empty or huge (image editors): leave it
       }
       const copy = win.document.createElement("canvas");
       copy.width = w;
@@ -180,8 +165,7 @@
       }
     }).toBlob);
 
-    // ---------- WEBGL ----------
-    // Ocultamos el modelo exacto de tarjeta gráfica y alteramos la lectura de píxeles.
+    // Hide the exact GPU model and perturb pixel reads.
     const UNMASKED_VENDOR = 0x9245;
     const UNMASKED_RENDERER = 0x9246;
     for (const name of ["WebGLRenderingContext", "WebGL2RenderingContext"]) {
@@ -212,8 +196,7 @@
       }).readPixels);
     }
 
-    // ---------- AUDIO ----------
-    // Variaciones minúsculas (inaudibles) en los datos de audio.
+    // Inaudible changes in the audio data.
     const farbledBuffers = new WeakSet();
     const AudioBufferProto = win.AudioBuffer && win.AudioBuffer.prototype;
     patchMethod(AudioBufferProto, "getChannelData", (original) => ({
@@ -244,7 +227,6 @@
       }
     }).getFloatFrequencyData);
 
-    // ---------- PROCESADOR Y MEMORIA ----------
     const NavProto = win.Navigator && win.Navigator.prototype;
     patchGetter(NavProto, "hardwareConcurrency", (original) => Object.getOwnPropertyDescriptor({
       get hardwareConcurrency() {
@@ -264,8 +246,7 @@
       }
     }, "deviceMemory").get);
 
-    // ---------- IDIOMA ----------
-    // Solo tu idioma principal, no la lista completa (que es muy identificativa).
+    // Only the main language: the full list is very identifying.
     patchGetter(NavProto, "languages", (original) => Object.getOwnPropertyDescriptor({
       get languages() {
         const real = Reflect.apply(original, this, []);
@@ -274,8 +255,7 @@
       }
     }, "languages").get);
 
-    // ---------- PANTALLA ----------
-    // Ocultamos el tamaño de la barra de tareas y su posición.
+    // Hide the taskbar size and position.
     const ScreenProto = win.Screen && win.Screen.prototype;
     const screenWidth = ScreenProto && Object.getOwnPropertyDescriptor(ScreenProto, "width");
     const screenHeight = ScreenProto && Object.getOwnPropertyDescriptor(ScreenProto, "height");
@@ -294,8 +274,7 @@
       }, "availTop").get);
     }
 
-    // ---------- AGENTE DE USUARIO ----------
-    // Solo datos básicos: nada de versión exacta del sistema ni modelo.
+    // Basic data only: no exact OS version or device model.
     const UAProto = win.NavigatorUAData && win.NavigatorUAData.prototype;
     patchMethod(UAProto, "getHighEntropyValues", (original) => ({
       getHighEntropyValues(hints) {
@@ -319,21 +298,20 @@
       }
     }).getHighEntropyValues);
 
-    // ---------- MARCOS (iframes) ----------
-    // Un truco habitual: crear un marco vacío y medir desde dentro.
-    // Protegemos también esos marcos en cuanto alguien accede a ellos.
+    // A common trick is to create an empty frame and measure from inside it,
+    // so patch frames as soon as they are accessed.
     const IFrameProto = win.HTMLIFrameElement && win.HTMLIFrameElement.prototype;
     patchGetter(IFrameProto, "contentWindow", (original) => Object.getOwnPropertyDescriptor({
       get contentWindow() {
         const child = Reflect.apply(original, this, []);
-        try { install(child); } catch (error) { /* Marco de otro dominio: no accesible */ }
+        try { install(child); } catch (error) { /* cross-origin frame */ }
         return child;
       }
     }, "contentWindow").get);
     patchGetter(IFrameProto, "contentDocument", (original) => Object.getOwnPropertyDescriptor({
       get contentDocument() {
         const doc = Reflect.apply(original, this, []);
-        try { if (doc) install(doc.defaultView); } catch (error) { /* No accesible */ }
+        try { if (doc) install(doc.defaultView); } catch (error) { /* not accessible */ }
         return doc;
       }
     }, "contentDocument").get);
