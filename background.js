@@ -370,7 +370,19 @@ async function syncFingerprintScripts() {
 // así ninguno pisa al otro.
 let fingerprintQueue = Promise.resolve();
 
+// El nombre del evento entre fingerprint.js y el puente se calcula con la fecha,
+// así que una web puede lanzarlo ella misma y falsear avisos. No se puede cerrar
+// del todo (ambos scripts solo se comunican por eventos del DOM, que la web ve),
+// así que limitamos el daño: pocos avisos por pestaña y por carga de página.
+const MAX_FINGERPRINT_MESSAGES = 50;
+const fingerprintMessageCount = new Map(); // tabId -> avisos recibidos en esta carga
+
 function recordFingerprint(tabId, kind) {
+  const received = fingerprintMessageCount.get(tabId) || 0;
+  if (received >= MAX_FINGERPRINT_MESSAGES) {
+    return fingerprintQueue;
+  }
+  fingerprintMessageCount.set(tabId, received + 1);
   fingerprintQueue = fingerprintQueue.then(async () => {
     const key = "fp_" + tabId;
     const saved = await chrome.storage.session.get({ [key]: [] });
@@ -390,6 +402,7 @@ async function getFingerprintKinds(tabId) {
 // Al cargar una página nueva, empezamos la cuenta de cero.
 chrome.webNavigation.onCommitted.addListener((details) => {
   if (details.frameId === 0) {
+    fingerprintMessageCount.delete(details.tabId);
     chrome.storage.session.remove("fp_" + details.tabId);
   }
 });
@@ -565,6 +578,7 @@ async function openSafeWindow(tabId) {
 
 // Al cerrar la pestaña, quitamos su protección reforzada.
 chrome.tabs.onRemoved.addListener(async (tabId) => {
+  fingerprintMessageCount.delete(tabId);
   const safeTabs = await getSafeTabs();
   if (safeTabs[tabId]) {
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: safeTabs[tabId] });
