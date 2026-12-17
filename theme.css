@@ -1,9 +1,4 @@
-/* =============================================================
-   PaySecure - theme.css
-   Colores y medidas compartidos por el panel (popup.html) y la
-   página de bienvenida (welcome.html). Cambia aquí un color y
-   cambiará en toda la extensión.
-   ============================================================= */
+/* Colors and sizes shared by the popup and the welcome page */
 
 :root {
   --bg: #f3f6fa;
