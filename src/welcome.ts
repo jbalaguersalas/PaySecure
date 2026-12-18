@@ -1,33 +1,42 @@
+function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) {
+    throw new Error("Falta #" + id);
+  }
+  return element as T;
+}
 
-const OPTIONS = {
-  fingerprint: { toggle: document.getElementById("fingerprintToggle"), status: document.getElementById("fingerprintStatus"), card: document.getElementById("fingerprintCard") },
-  autoClean: { toggle: document.getElementById("autoCleanToggle"), status: document.getElementById("autoCleanStatus"), card: document.getElementById("autoCleanCard") }
+const OPTIONS: Record<Feature, { toggle: HTMLInputElement; status: HTMLElement; card: HTMLElement }> = {
+  fingerprint: { toggle: $<HTMLInputElement>("fingerprintToggle"), status: $("fingerprintStatus"), card: $("fingerprintCard") },
+  autoClean: { toggle: $<HTMLInputElement>("autoCleanToggle"), status: $("autoCleanStatus"), card: $("autoCleanCard") }
 };
+const FEATURES = Object.keys(OPTIONS) as Feature[];
 
-const dialog = document.getElementById("permissionDialog");
-const dialogContinue = document.getElementById("dialogContinue");
-const dialogCancel = document.getElementById("dialogCancel");
-const trackerCount = document.getElementById("trackerCount");
+const dialog = $<HTMLDialogElement>("permissionDialog");
+const dialogContinue = $<HTMLButtonElement>("dialogContinue");
+const dialogCancel = $<HTMLButtonElement>("dialogCancel");
+const trackerCount = $("trackerCount");
 
-let pendingFeature = null; // feature waiting for the permission
+let pendingFeature: Feature | null = null; // feature waiting for the permission
 
 // Same theme the user picked in the popup.
 chrome.storage.local.get({ theme: null }).then((saved) => {
   if (saved.theme) {
-    document.documentElement.dataset.theme = saved.theme;
+    document.documentElement.dataset.theme = saved.theme as string;
   }
 });
 
 async function render() {
   try {
     const [status, access] = await Promise.all([
-      chrome.runtime.sendMessage({ type: "getStatus" }),
+      chrome.runtime.sendMessage({ type: "getStatus" }) as Promise<Reply | undefined>,
       hasSiteAccess()
     ]);
-    if (!status || !status.ok) {
+    if (!status || !status.ok || !("state" in status)) {
       return;
     }
-    for (const [feature, ui] of Object.entries(OPTIONS)) {
+    for (const feature of FEATURES) {
+      const ui = OPTIONS[feature];
       // On means the setting is on and the permission was granted.
       const on = Boolean(status.state[feature]) && access;
       ui.toggle.checked = on;
@@ -41,7 +50,8 @@ async function render() {
   }
 }
 
-for (const [feature, ui] of Object.entries(OPTIONS)) {
+for (const feature of FEATURES) {
+  const ui = OPTIONS[feature];
   ui.toggle.addEventListener("change", async () => {
     const wantOn = ui.toggle.checked;
     ui.toggle.checked = !wantOn; // render() draws the real state
@@ -98,7 +108,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 fetch(chrome.runtime.getURL("rules/easyprivacy_index.json"))
   .then((response) => response.json())
-  .then((index) => {
+  .then((index: Record<number, string>) => {
     // Our trackers plus EasyPrivacy's, without duplicates.
     const names = new Set([...Object.values(RULE_INDEX).map((e) => e.label), ...Object.values(index)]);
     const total = names.size;

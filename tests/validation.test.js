@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const { loadScript } = require("./load-script");
 
-const { isValidHostname } = loadScript("src/validation.js");
+const { isValidHostname } = loadScript("validation.js");
 
 test("isValidHostname accepts normal hostnames", () => {
   assert.strictEqual(isValidHostname("example.com"), true);

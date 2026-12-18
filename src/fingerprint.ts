@@ -18,7 +18,14 @@
     return;
   }
 
-  function hash(text) { // 32-bit FNV-1a
+  // The page APIs are patched by name, so their shapes are not worth typing.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Dynamic = any;
+
+  // Reflect.apply with a loose result: its own typing turns it into unknown.
+  const apply: (target: Dynamic, self: unknown, args: unknown[]) => Dynamic = Reflect.apply;
+
+  function hash(text: string): number { // 32-bit FNV-1a
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) {
       h ^= text.charCodeAt(i);
@@ -32,7 +39,7 @@
   const EVENT_NAME = "ps-" + hash("PaySecure-event|" + DAY).toString(36);
 
   // Repeatable pseudo-random number for position i.
-  function noise(i) {
+  function noise(i: number): number {
     let x = (SEED ^ Math.imul(i + 1, 0x9e3779b1)) >>> 0;
     x ^= x >>> 16; x = Math.imul(x, 0x85ebca6b) >>> 0;
     x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35) >>> 0;
@@ -41,8 +48,8 @@
   }
 
   // Tell the extension about each kind of attempt only once.
-  const reported = new Set();
-  function report(kind) {
+  const reported = new Set<string>();
+  function report(kind: string): void {
     if (reported.has(kind)) {
       return;
     }
@@ -54,22 +61,22 @@
     }
   }
 
-  const installed = new WeakSet();
+  const installed = new WeakSet<object>();
 
-  function install(win) {
+  function install(win: Dynamic): void {
     if (!win || installed.has(win)) {
       return;
     }
     installed.add(win);
 
-    const originals = new WeakMap(); // fake function -> original
+    const originals = new WeakMap<object, unknown>(); // fake function -> original
 
     // Make our functions print "[native code]" like the real ones.
     const FnProto = win.Function.prototype;
     const nativeToString = FnProto.toString;
     const toStringProxy = new Proxy(nativeToString, {
       apply(target, thisArg, args) {
-        return Reflect.apply(target, originals.get(thisArg) || thisArg, args);
+        return apply(target, originals.get(thisArg) || thisArg, args);
       }
     });
     originals.set(toStringProxy, nativeToString);
@@ -78,14 +85,14 @@
     });
 
     // Same name and length as the original, and no prototype (like native functions).
-    function disguise(fake, original) {
+    function disguise(fake: Dynamic, original: Dynamic): Dynamic {
       Object.defineProperty(fake, "name", { value: original.name });
       Object.defineProperty(fake, "length", { value: original.length });
       originals.set(fake, original);
       return fake;
     }
 
-    function patchMethod(proto, name, build) {
+    function patchMethod(proto: Dynamic, name: string, build: (original: Dynamic) => Dynamic): void {
       const desc = proto && Object.getOwnPropertyDescriptor(proto, name);
       if (!desc || typeof desc.value !== "function") {
         return;
@@ -94,7 +101,7 @@
       Object.defineProperty(proto, name, Object.assign({}, desc, { value: fake }));
     }
 
-    function patchGetter(proto, name, build) {
+    function patchGetter(proto: Dynamic, name: string, build: (original: Dynamic) => Dynamic): void {
       const desc = proto && Object.getOwnPropertyDescriptor(proto, name);
       if (!desc || typeof desc.get !== "function") {
         return;
@@ -104,7 +111,7 @@
     }
 
     // Flips the last bit of about 1 in 64 visible pixels.
-    function farblePixels(data) {
+    function farblePixels(data: Dynamic): void {
       for (let i = 0; i < data.length; i += 4) {
         if (data[i + 3] === 0) {
           continue; // leave transparent pixels alone
@@ -121,8 +128,8 @@
     const originalGetImageData = Ctx2D && Ctx2D.getImageData;
 
     patchMethod(Ctx2D, "getImageData", (original) => ({
-      getImageData(...args) {
-        const image = Reflect.apply(original, this, args);
+      getImageData(this: Dynamic, ...args: unknown[]) {
+        const image = apply(original, this, args);
         report("Canvas");
         farblePixels(image.data);
         return image;
@@ -130,7 +137,7 @@
     }).getImageData);
 
     // toDataURL and toBlob work on a copy.
-    function farbledCopy(canvas) {
+    function farbledCopy(canvas: HTMLCanvasElement): HTMLCanvasElement | null {
       const w = canvas.width;
       const h = canvas.height;
       if (!w || !h || w * h > 4000000 || !originalGetImageData) {
@@ -139,9 +146,9 @@
       const copy = win.document.createElement("canvas");
       copy.width = w;
       copy.height = h;
-      const ctx = copy.getContext("2d");
+      const ctx = copy.getContext("2d")!;
       ctx.drawImage(canvas, 0, 0);
-      const image = Reflect.apply(originalGetImageData, ctx, [0, 0, w, h]);
+      const image = apply(originalGetImageData, ctx, [0, 0, w, h]);
       farblePixels(image.data);
       ctx.putImageData(image, 0, 0);
       return copy;
@@ -149,19 +156,19 @@
 
     const CanvasProto = win.HTMLCanvasElement && win.HTMLCanvasElement.prototype;
     patchMethod(CanvasProto, "toDataURL", (original) => ({
-      toDataURL(...args) {
+      toDataURL(this: HTMLCanvasElement, ...args: unknown[]) {
         report("Canvas");
-        let copy = null;
+        let copy: HTMLCanvasElement | null = null;
         try { copy = farbledCopy(this); } catch (error) { copy = null; }
-        return Reflect.apply(original, copy || this, args);
+        return apply(original, copy || this, args);
       }
     }).toDataURL);
     patchMethod(CanvasProto, "toBlob", (original) => ({
-      toBlob(...args) {
+      toBlob(this: HTMLCanvasElement, ...args: unknown[]) {
         report("Canvas");
-        let copy = null;
+        let copy: HTMLCanvasElement | null = null;
         try { copy = farbledCopy(this); } catch (error) { copy = null; }
-        return Reflect.apply(original, copy || this, args);
+        return apply(original, copy || this, args);
       }
     }).toBlob);
 
@@ -171,7 +178,8 @@
     for (const name of ["WebGLRenderingContext", "WebGL2RenderingContext"]) {
       const proto = win[name] && win[name].prototype;
       patchMethod(proto, "getParameter", (original) => ({
-        getParameter(parameter) {
+        getParameter(this: Dynamic, ...args: Dynamic[]) {
+          const parameter = args[0];
           if (parameter === UNMASKED_VENDOR) {
             report("WebGL");
             return "Google Inc.";
@@ -180,12 +188,12 @@
             report("WebGL");
             return "ANGLE (Generic, Generic Renderer)";
           }
-          return Reflect.apply(original, this, arguments);
+          return apply(original, this, args);
         }
       }).getParameter);
       patchMethod(proto, "readPixels", (original) => ({
-        readPixels(...args) {
-          const result = Reflect.apply(original, this, args);
+        readPixels(this: Dynamic, ...args: Dynamic[]) {
+          const result = apply(original, this, args);
           const pixels = args[6];
           if (pixels && pixels.BYTES_PER_ELEMENT === 1) {
             report("WebGL");
@@ -197,11 +205,11 @@
     }
 
     // Inaudible changes in the audio data.
-    const farbledBuffers = new WeakSet();
+    const farbledBuffers = new WeakSet<object>();
     const AudioBufferProto = win.AudioBuffer && win.AudioBuffer.prototype;
     patchMethod(AudioBufferProto, "getChannelData", (original) => ({
-      getChannelData(...args) {
-        const data = Reflect.apply(original, this, args);
+      getChannelData(this: Dynamic, ...args: unknown[]) {
+        const data = apply(original, this, args);
         if (!farbledBuffers.has(data)) {
           farbledBuffers.add(data);
           report("Audio");
@@ -214,8 +222,8 @@
     }).getChannelData);
     const AnalyserProto = win.AnalyserNode && win.AnalyserNode.prototype;
     patchMethod(AnalyserProto, "getFloatFrequencyData", (original) => ({
-      getFloatFrequencyData(...args) {
-        const result = Reflect.apply(original, this, args);
+      getFloatFrequencyData(this: Dynamic, ...args: Dynamic[]) {
+        const result = apply(original, this, args);
         const array = args[0];
         if (array) {
           report("Audio");
@@ -230,30 +238,30 @@
     const NavProto = win.Navigator && win.Navigator.prototype;
     patchGetter(NavProto, "hardwareConcurrency", (original) => Object.getOwnPropertyDescriptor({
       get hardwareConcurrency() {
-        const real = Reflect.apply(original, this, []);
+        const real = apply(original, this, []);
         report("Procesador");
         const options = [2, 4, 6, 8].filter((v) => v <= real);
         return options.length ? options[SEED % options.length] : real;
       }
-    }, "hardwareConcurrency").get);
+    }, "hardwareConcurrency")!.get);
 
     patchGetter(NavProto, "deviceMemory", (original) => Object.getOwnPropertyDescriptor({
       get deviceMemory() {
-        const real = Reflect.apply(original, this, []);
+        const real = apply(original, this, []);
         report("Memoria");
         const options = [2, 4, 8].filter((v) => v <= real);
         return options.length ? options[(SEED >>> 3) % options.length] : real;
       }
-    }, "deviceMemory").get);
+    }, "deviceMemory")!.get);
 
     // Only the main language: the full list is very identifying.
     patchGetter(NavProto, "languages", (original) => Object.getOwnPropertyDescriptor({
       get languages() {
-        const real = Reflect.apply(original, this, []);
+        const real = apply(original, this, []);
         report("Idioma");
         return Object.freeze(real && real.length ? [real[0]] : []);
       }
-    }, "languages").get);
+    }, "languages")!.get);
 
     // Hide the taskbar size and position.
     const ScreenProto = win.Screen && win.Screen.prototype;
@@ -261,28 +269,28 @@
     const screenHeight = ScreenProto && Object.getOwnPropertyDescriptor(ScreenProto, "height");
     if (screenWidth && screenHeight) {
       patchGetter(ScreenProto, "availWidth", () => Object.getOwnPropertyDescriptor({
-        get availWidth() { report("Pantalla"); return Reflect.apply(screenWidth.get, this, []); }
-      }, "availWidth").get);
+        get availWidth() { report("Pantalla"); return apply(screenWidth.get, this, []); }
+      }, "availWidth")!.get);
       patchGetter(ScreenProto, "availHeight", () => Object.getOwnPropertyDescriptor({
-        get availHeight() { report("Pantalla"); return Reflect.apply(screenHeight.get, this, []); }
-      }, "availHeight").get);
+        get availHeight() { report("Pantalla"); return apply(screenHeight.get, this, []); }
+      }, "availHeight")!.get);
       patchGetter(ScreenProto, "availLeft", () => Object.getOwnPropertyDescriptor({
         get availLeft() { return 0; }
-      }, "availLeft").get);
+      }, "availLeft")!.get);
       patchGetter(ScreenProto, "availTop", () => Object.getOwnPropertyDescriptor({
         get availTop() { return 0; }
-      }, "availTop").get);
+      }, "availTop")!.get);
     }
 
     // Basic data only: no exact OS version or device model.
     const UAProto = win.NavigatorUAData && win.NavigatorUAData.prototype;
     patchMethod(UAProto, "getHighEntropyValues", (original) => ({
-      getHighEntropyValues(hints) {
+      getHighEntropyValues(this: Dynamic, hints: unknown) {
         report("Agente de usuario");
-        return Reflect.apply(original, this, [[]]).then((base) => {
-          const result = Object.assign({}, base);
+        return apply(original, this, [[]]).then((base: Dynamic) => {
+          const result: Dynamic = Object.assign({}, base);
           const list = Array.isArray(hints) ? hints : [];
-          const versionOf = (brands) => (brands || []).map((b) => ({ brand: b.brand, version: b.version + ".0.0.0" }));
+          const versionOf = (brands: Dynamic) => (brands || []).map((b: Dynamic) => ({ brand: b.brand, version: b.version + ".0.0.0" }));
           if (list.includes("architecture")) result.architecture = "";
           if (list.includes("bitness")) result.bitness = "";
           if (list.includes("model")) result.model = "";
@@ -290,7 +298,7 @@
           if (list.includes("wow64")) result.wow64 = false;
           if (list.includes("fullVersionList")) result.fullVersionList = versionOf(base.brands);
           if (list.includes("uaFullVersion")) {
-            const main = (base.brands || []).find((b) => !/not/i.test(b.brand));
+            const main = (base.brands || []).find((b: Dynamic) => !/not/i.test(b.brand));
             result.uaFullVersion = main ? main.version + ".0.0.0" : "";
           }
           return result;
@@ -303,18 +311,18 @@
     const IFrameProto = win.HTMLIFrameElement && win.HTMLIFrameElement.prototype;
     patchGetter(IFrameProto, "contentWindow", (original) => Object.getOwnPropertyDescriptor({
       get contentWindow() {
-        const child = Reflect.apply(original, this, []);
+        const child = apply(original, this, []);
         try { install(child); } catch (error) { /* cross-origin frame */ }
         return child;
       }
-    }, "contentWindow").get);
+    }, "contentWindow")!.get);
     patchGetter(IFrameProto, "contentDocument", (original) => Object.getOwnPropertyDescriptor({
       get contentDocument() {
-        const doc = Reflect.apply(original, this, []);
+        const doc = apply(original, this, []);
         try { if (doc) install(doc.defaultView); } catch (error) { /* not accessible */ }
         return doc;
       }
-    }, "contentDocument").get);
+    }, "contentDocument")!.get);
   }
 
   install(window);

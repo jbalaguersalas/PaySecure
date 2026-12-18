@@ -1,0 +1,13 @@
+{
+  // Popup, plus the bridge that runs in the isolated world (needs DOM and chrome)
+  "extends": "./tsconfig.base.json",
+  "files": [
+    "src/types.d.ts",
+    "src/lists.ts",
+    "src/protection.ts",
+    "src/panel.ts",
+    "src/permissions.ts",
+    "src/popup.ts",
+    "src/fingerprint-bridge.ts"
+  ]
+}

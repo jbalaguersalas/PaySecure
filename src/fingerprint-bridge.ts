@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  function hash(text) { // same as in fingerprint.js
+  function hash(text: string): number { // same as in fingerprint.js
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) {
       h ^= text.charCodeAt(i);
@@ -18,10 +18,10 @@
 
   // One alert per kind and page, so a page cannot flood the extension
   // by firing the event in a loop.
-  const sent = new Set();
+  const sent = new Set<string>();
 
   document.addEventListener(EVENT_NAME, (event) => {
-    const kind = String(event.detail);
+    const kind = String((event as CustomEvent).detail);
     if (ALLOWED.includes(kind) && !sent.has(kind)) {
       sent.add(kind);
       chrome.runtime.sendMessage({ type: "fingerprintAttempt", kind: kind }).catch(() => {});

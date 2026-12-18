@@ -1,12 +1,18 @@
 
 const root = document.documentElement;
-const $ = (id) => document.getElementById(id);
+function $<T extends HTMLElement = HTMLElement>(id: string): T {
+  const element = document.getElementById(id);
+  if (!element) {
+    throw new Error("Falta #" + id);
+  }
+  return element as T;
+}
 
 const mainView = $("mainView");
 const settingsView = $("settingsView");
-const themeToggle = $("themeToggle");
-const settingsButton = $("settingsButton");
-const backButton = $("backButton");
+const themeToggle = $<HTMLButtonElement>("themeToggle");
+const settingsButton = $<HTMLButtonElement>("settingsButton");
+const backButton = $<HTMLButtonElement>("backButton");
 
 const heroTitle = $("heroTitle");
 const heroSite = $("heroSite");
@@ -16,38 +22,38 @@ const counterBlock = $("counterBlock");
 const totalCount = $("totalCount");
 
 const paymentCard = $("paymentCard");
-const safeWindowButton = $("safeWindowButton");
+const safeWindowButton = $<HTMLButtonElement>("safeWindowButton");
 const safeCard = $("safeCard");
 
 const fpCard = $("fpCard");
 const fpStatus = $("fpStatus");
 const fpKinds = $("fpKinds");
-const fpEnableButton = $("fpEnableButton");
-const fingerprintToggle = $("fingerprintToggle");
+const fpEnableButton = $<HTMLButtonElement>("fpEnableButton");
+const fingerprintToggle = $<HTMLInputElement>("fingerprintToggle");
 const permissionTitle = $("permissionTitle");
 const statsCard = $("statsCard");
 const blockedList = $("blockedList");
 const blockedEmpty = $("blockedEmpty");
-const refreshButton = $("refreshButton");
+const refreshButton = $<HTMLButtonElement>("refreshButton");
 
 const siteCard = $("siteCard");
-const cookieButton = $("cookieButton");
-const pauseButton = $("pauseButton");
+const cookieButton = $<HTMLButtonElement>("cookieButton");
+const pauseButton = $<HTMLButtonElement>("pauseButton");
 const pauseLabel = $("pauseLabel");
-const scanButton = $("scanButton");
+const scanButton = $<HTMLButtonElement>("scanButton");
 const actionMessage = $("actionMessage");
 
 const permissionCard = $("permissionCard");
-const permissionContinue = $("permissionContinue");
-const permissionCancel = $("permissionCancel");
-const enabledToggle = $("enabledToggle");
-const paymentAlertToggle = $("paymentAlertToggle");
-const autoCleanToggle = $("autoCleanToggle");
+const permissionContinue = $<HTMLButtonElement>("permissionContinue");
+const permissionCancel = $<HTMLButtonElement>("permissionCancel");
+const enabledToggle = $<HTMLInputElement>("enabledToggle");
+const paymentAlertToggle = $<HTMLInputElement>("paymentAlertToggle");
+const autoCleanToggle = $<HTMLInputElement>("autoCleanToggle");
 const autoCleanText = $("autoCleanText");
-const httpsToggle = $("httpsToggle");
+const httpsToggle = $<HTMLInputElement>("httpsToggle");
 const domainCount = $("domainCount");
 const versionText = $("versionText");
-const welcomeLink = $("welcomeLink");
+const welcomeLink = $<HTMLButtonElement>("welcomeLink");
 
 const connectionText = $("connectionText");
 
@@ -61,32 +67,35 @@ const LIVE_INTERVAL_MS = 500;
 const DETAIL_INTERVAL_MS = 30000;
 const FIRST_DETAIL_MS = 3000;
 
-let state = null;
+let state: State = { enabled: true, forceHttps: false, autoClean: false, fingerprint: false, paymentAlert: true, pausedSites: [] };
 let siteAccess = false;
 let cookiesRemoved = 0;
 let safeTab = false;
-let fingerprintKinds = [];
-let pendingFeature = null; // "autoClean" or "fingerprint", waiting for the permission
-let currentTab = null;
-let currentHost = null;
+let fingerprintKinds: string[] = [];
+let pendingFeature: Feature | null = null; // "autoClean" or "fingerprint", waiting for the permission
+let currentTab: chrome.tabs.Tab | null = null;
+let currentHost: string | null = null;
 let currentIsHttps = false;
 
 let liveTotal = 0;
-let detailItems = [];
-let knownRuleIds = new Set();
-let easyPrivacyIndex = {};
+let detailItems: DetailItem[] = [];
+let knownRuleIds = new Set<string>();
+let easyPrivacyIndex: Record<number, string> = {};
 let lastDetailFetch = 0;
-let detailTimer = null;
+let detailTimer: ReturnType<typeof setTimeout> | null = null;
 let detailFetches = 0;
 
 
-function send(message) {
+function send(message: object): Promise<Reply> {
   return chrome.runtime.sendMessage(message);
 }
 
-function applyStatus(response) {
+function applyStatus(response: Reply | undefined): void {
   if (!response || !response.ok) {
     throw new Error(response ? response.error : "Sin respuesta");
+  }
+  if (!("state" in response)) {
+    return;
   }
   state = response.state;
   siteAccess = response.siteAccess;
@@ -104,7 +113,7 @@ async function refreshStatus() {
   render();
 }
 
-function showMessage(text, isError) {
+function showMessage(text: string, isError?: boolean): void {
   actionMessage.replaceChildren();
   actionMessage.textContent = text;
   actionMessage.classList.toggle("error", Boolean(isError));
@@ -114,13 +123,8 @@ function isPausedHere() {
   return currentHost !== null && state.pausedSites.includes(currentHost);
 }
 
-function categoryShort(categoryId) {
-  const category = CATEGORIES.find((c) => c.id === categoryId);
-  return category ? category.short : "";
-}
 
-
-function showView(view) {
+function showView(view: "main" | "settings"): void {
   const toSettings = view === "settings";
   mainView.hidden = toSettings;
   settingsView.hidden = !toSettings;
@@ -138,7 +142,7 @@ function currentTheme() {
   return root.dataset.theme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 }
 
-function applyTheme(theme) {
+function applyTheme(theme: string): void {
   root.dataset.theme = theme;
   const next = theme === "dark" ? "claro" : "oscuro";
   themeToggle.setAttribute("aria-label", "Cambiar a modo " + next);
@@ -152,31 +156,36 @@ themeToggle.addEventListener("click", async () => {
 });
 
 
+// The tab is read once in init(); the rest of the code runs after that.
+function activeTab(): chrome.tabs.Tab {
+  if (!currentTab) {
+    throw new Error("Sin pestaña activa");
+  }
+  return currentTab;
+}
+
 async function loadCurrentTab() {
   const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   currentTab = tabs[0] || null;
   if (!currentTab || !currentTab.url) {
     return;
   }
-  try {
-    const url = new URL(currentTab.url);
-    if (url.protocol === "https:" || url.protocol === "http:") {
-      currentHost = url.hostname.replace(/^www\./, "");
-      currentIsHttps = url.protocol === "https:";
-    }
-  } catch (error) {
+  const parsed = parseTabUrl(currentTab.url);
+  if (parsed) {
+    currentHost = parsed.host;
+    currentIsHttps = parsed.isHttps;
+  } else {
     currentHost = null; // internal browser pages
   }
 }
 
 
 async function readLiveTotal() {
-  const text = await chrome.action.getBadgeText({ tabId: currentTab.id });
-  const number = parseInt(text, 10);
-  return Number.isNaN(number) ? 0 : number;
+  const text = await chrome.action.getBadgeText({ tabId: activeTab().id! });
+  return parseBadgeTotal(text);
 }
 
-function renderTotal(animate) {
+function renderTotal(animate: boolean): void {
   totalCount.textContent = formatNumber(liveTotal);
   if (animate) {
     totalCount.classList.remove("bump");
@@ -201,15 +210,6 @@ async function liveTick() {
 }
 
 
-function describeRule(rule) {
-  if (rule.rulesetId === EASYPRIVACY_RULESET) {
-    const label = easyPrivacyIndex[rule.ruleId];
-    return label ? { label: label, categoryId: 8 } : null;
-  }
-  const entry = RULE_INDEX[rule.ruleId];
-  return entry ? { label: entry.label, categoryId: entry.categoryId } : null;
-}
-
 async function loadEasyPrivacyIndex() {
   try {
     const response = await fetch(chrome.runtime.getURL("rules/easyprivacy_index.json"));
@@ -220,14 +220,14 @@ async function loadEasyPrivacyIndex() {
 }
 
 function cacheKey() {
-  return "details_" + currentTab.id;
+  return "details_" + activeTab().id!;
 }
 
 async function loadCachedDetails() {
   try {
     const saved = await chrome.storage.session.get(cacheKey());
-    const cached = saved[cacheKey()];
-    if (cached && cached.url === currentTab.url) {
+    const cached = saved[cacheKey()] as { url: string; items: DetailItem[] } | undefined;
+    if (cached && cached.url === activeTab().url) {
       detailItems = cached.items;
       knownRuleIds = new Set(detailItems.map((item) => item.ruleId));
     }
@@ -240,29 +240,17 @@ async function fetchDetails() {
   lastDetailFetch = Date.now();
   detailFetches++;
   try {
-    const result = await chrome.declarativeNetRequest.getMatchedRules({ tabId: currentTab.id });
-    const groups = {};
-    for (const info of result.rulesMatchedInfo) {
-      const entry = describeRule(info.rule);
-      if (!entry) {
-        continue; // special rules and exceptions
-      }
-      const key = entry.categoryId + "|" + entry.label;
-      if (!groups[key]) {
-        groups[key] = { ruleId: key, label: entry.label, categoryId: entry.categoryId, count: 0 };
-      }
-      groups[key].count++;
-    }
-    detailItems = Object.values(groups).sort((a, b) => b.count - a.count);
+    const result = await chrome.declarativeNetRequest.getMatchedRules({ tabId: activeTab().id! });
+    detailItems = groupMatchedRules(result.rulesMatchedInfo, easyPrivacyIndex);
     // Firefox has no badge text, so take the total from the list.
-    const listed = detailItems.reduce((sum, item) => sum + item.count, 0);
+    const listed = sumCounts(detailItems);
     if (listed > liveTotal) {
       liveTotal = listed;
       renderTotal(true);
     }
     renderDetails();
     knownRuleIds = new Set(detailItems.map((item) => item.ruleId));
-    await chrome.storage.session.set({ [cacheKey()]: { url: currentTab.url, items: detailItems } });
+    await chrome.storage.session.set({ [cacheKey()]: { url: activeTab().url, items: detailItems } });
   } catch (error) {
     // rate limit hit: keep the last list
   }
@@ -293,7 +281,7 @@ function renderDetails() {
     domain.title = item.label;
     const tag = document.createElement("span");
     tag.className = "blocked-tag";
-    tag.textContent = categoryShort(item.categoryId);
+    tag.textContent = categoryShortName(item.categoryId);
     const times = document.createElement("span");
     times.className = "blocked-times";
     times.textContent = "×" + item.count;
@@ -311,15 +299,15 @@ function renderRefreshHint() {
       "pero la protección funciona igual. Puedes comprobarlo en Herramientas de desarrollador › Red.";
     return;
   }
-  const listed = detailItems.reduce((sum, item) => sum + item.count, 0);
+  const listed = sumCounts(detailItems);
   const pending = liveTotal - listed;
   refreshButton.hidden = pending <= 0;
-  refreshButton.textContent = "+" + pending + " más · actualizar";
+  refreshButton.textContent = pendingLabel(liveTotal, listed);
   blockedEmpty.hidden = detailItems.length > 0 || liveTotal > 0;
 }
 
 refreshButton.addEventListener("click", () => {
-  clearTimeout(detailTimer);
+  if (detailTimer) clearTimeout(detailTimer);
   detailTimer = null;
   fetchDetails();
 });
@@ -331,11 +319,10 @@ function renderHero() {
 
   connection.hidden = !onSite;
   if (onSite) {
+    const info = connectionInfo(currentIsHttps);
     connection.classList.toggle("is-insecure", !currentIsHttps);
-    connectionText.textContent = currentIsHttps ? "Cifrada" : "No cifrada";
-    connection.title = currentIsHttps
-      ? "Conexión cifrada (HTTPS)"
-      : "Conexión NO cifrada. No introduzcas aquí datos de pago.";
+    connectionText.textContent = info.text;
+    connection.title = info.title;
   }
 
   let text = "";
@@ -370,7 +357,7 @@ function renderCards() {
   statsCard.hidden = !active || isPausedHere();
   siteCard.hidden = !onSite;
   safeCard.hidden = !(active && safeTab);
-  paymentCard.hidden = !(active && !safeTab && !isPausedHere() && isCheckoutUrl(currentTab.url));
+  paymentCard.hidden = !(active && !safeTab && !isPausedHere() && isCheckoutUrl(activeTab().url || ""));
 
   pauseLabel.textContent = isPausedHere() ? "Reanudar" : "Pausar aquí";
   pauseButton.disabled = !state.enabled;
@@ -381,9 +368,7 @@ function fingerprintExemptHere() {
   if (!currentHost) {
     return true;
   }
-  const exempt = [...PAYMENT_DOMAINS, ...ANTIFRAUD_DOMAINS, ...LOGIN_DOMAINS];
-  return isCheckoutUrl(currentTab.url) || isPausedHere() ||
-    exempt.some((d) => currentHost === d || currentHost.endsWith("." + d));
+  return isFingerprintExempt(currentHost, activeTab().url || "", isPausedHere());
 }
 
 function renderFingerprint() {
@@ -405,9 +390,7 @@ function renderFingerprint() {
     fpStatus.textContent = "En pausa aquí para que tu banco te reconozca";
     return;
   }
-  fpStatus.textContent = fingerprintKinds.length === 0
-    ? "Protegida · sin intentos en esta página"
-    : fingerprintKinds.length + (fingerprintKinds.length === 1 ? " intento frenado" : " intentos frenados");
+  fpStatus.textContent = fingerprintStatusText(fingerprintKinds);
   for (const kind of fingerprintKinds) {
     const chip = document.createElement("span");
     chip.className = "fp-chip";
@@ -428,9 +411,7 @@ function renderSettings() {
 
   const autoCleanOn = state.autoClean && siteAccess;
   autoCleanToggle.checked = autoCleanOn;
-  autoCleanText.textContent = autoCleanOn
-    ? "Activa · " + formatNumber(cookiesRemoved) + (cookiesRemoved === 1 ? " cookie eliminada" : " cookies eliminadas")
-    : "Borra cookies de rastreo al instante";
+  autoCleanText.textContent = autoCleanStatusText(autoCleanOn, cookiesRemoved);
 }
 
 function render() {
@@ -444,7 +425,7 @@ function render() {
 safeWindowButton.addEventListener("click", async () => {
   safeWindowButton.disabled = true;
   try {
-    const response = await send({ type: "openSafeWindow", tabId: currentTab.id });
+    const response = await send({ type: "openSafeWindow", tabId: activeTab().id! });
     if (!response || !response.ok) {
       throw new Error(response ? response.error : "Sin respuesta");
     }
@@ -456,12 +437,12 @@ safeWindowButton.addEventListener("click", async () => {
 });
 
 
-async function changeSetting(key, value) {
+async function changeSetting(key: SettingKey, value: boolean): Promise<void> {
   applyStatus(await send({ type: "setSetting", key: key, value: value }));
   render();
 }
 
-function bindToggle(toggle, key, errorText) {
+function bindToggle(toggle: HTMLInputElement, key: SettingKey, errorText: string): void {
   toggle.addEventListener("change", async () => {
     try {
       await changeSetting(key, toggle.checked);
@@ -479,7 +460,7 @@ bindToggle(httpsToggle, "forceHttps", "No se pudo cambiar la conexión segura.")
 
 // Auto clean and fingerprint protection share one permission (permissions.js).
 // We explain it in our own card before the browser asks.
-function askPermissionFor(feature) {
+function askPermissionFor(feature: Feature): void {
   pendingFeature = feature;
   permissionTitle.textContent = feature === "fingerprint"
     ? "Un paso más para proteger tu huella digital"
@@ -489,7 +470,7 @@ function askPermissionFor(feature) {
   permissionContinue.focus();
 }
 
-async function turnOn(feature) {
+async function turnOn(feature: Feature): Promise<void> {
   if (await hasSiteAccess()) {
     applyStatus(await setFeature(feature, true)); // permission already granted
     siteAccess = true;
@@ -499,13 +480,13 @@ async function turnOn(feature) {
   }
 }
 
-async function turnOff(feature) {
+async function turnOff(feature: Feature): Promise<void> {
   applyStatus(await disableFeature(feature));
   siteAccess = await hasSiteAccess();
   render();
 }
 
-function bindPermissionToggle(toggle, feature) {
+function bindPermissionToggle(toggle: HTMLInputElement, feature: Feature): void {
   toggle.addEventListener("change", () => {
     const wantOn = toggle.checked;
     toggle.checked = !wantOn; // render() draws the real state
@@ -537,7 +518,7 @@ permissionContinue.addEventListener("click", () => {
     siteAccess = await hasSiteAccess();
     render();
     if (granted && feature === "fingerprint" && currentTab && currentHost) {
-      chrome.tabs.reload(currentTab.id); // protect this page right away
+      chrome.tabs.reload(activeTab().id!); // protect this page right away
     }
   });
 });
@@ -557,7 +538,7 @@ pauseButton.addEventListener("click", async () => {
   try {
     applyStatus(await send({ type: "togglePauseSite", hostname: currentHost }));
     render();
-    chrome.tabs.reload(currentTab.id);
+    chrome.tabs.reload(activeTab().id!);
   } catch (error) {
     showMessage("No se pudo cambiar este sitio. Inténtalo de nuevo.", true);
   }
@@ -565,8 +546,8 @@ pauseButton.addEventListener("click", async () => {
 
 // Runs inside the page, so it cannot use lists.js: the patterns come as an
 // argument (the same ones isTrackingCookieName() uses).
-function deleteTrackingCookies(patternSources) {
-  const patterns = patternSources.map((source) => new RegExp(source));
+function deleteTrackingCookies(patternSources: string[]): number {
+  const patterns = patternSources.map((source: string) => new RegExp(source));
   const readNames = () => document.cookie.split(";").map((c) => c.split("=")[0].trim()).filter(Boolean);
   const targets = [...new Set(readNames().filter((name) => patterns.some((p) => p.test(name))))];
 
@@ -598,15 +579,12 @@ cookieButton.addEventListener("click", async () => {
   cookieButton.disabled = true;
   try {
     const [result] = await chrome.scripting.executeScript({
-      target: { tabId: currentTab.id },
+      target: { tabId: activeTab().id! },
       func: deleteTrackingCookies,
       args: [TRACKING_COOKIE_PATTERNS]
     });
-    const removed = result.result;
-    showMessage(removed === 0
-      ? "No había cookies de rastreo en esta web."
-      : removed + (removed === 1 ? " cookie de rastreo borrada." : " cookies de rastreo borradas.") +
-        " Tu carrito y tu sesión siguen intactos.");
+    const removed = result.result as number;
+    showMessage(removedCookiesMessage(removed));
   } catch (error) {
     showMessage("El navegador no permite modificar esta página.", true);
   } finally {
@@ -615,10 +593,10 @@ cookieButton.addEventListener("click", async () => {
 });
 
 // Runs inside the page. Only reads the URLs of loaded resources.
-function listExternalServices() {
+function listExternalServices(): string[] {
   const host = location.hostname;
   const base = host.split(".").slice(-2).join(".");
-  const found = {};
+  const found: Record<string, number> = {};
   for (const entry of performance.getEntriesByType("resource")) {
     try {
       const domain = new URL(entry.name).hostname;
@@ -632,17 +610,13 @@ function listExternalServices() {
   return Object.entries(found).sort((a, b) => b[1] - a[1]).map((pair) => pair[0]);
 }
 
-function isPaymentDomain(domain) {
-  return PAYMENT_DOMAINS.some((p) => domain === p || domain.endsWith("." + p));
-}
-
 scanButton.addEventListener("click", async () => {
   try {
     const [result] = await chrome.scripting.executeScript({
-      target: { tabId: currentTab.id },
+      target: { tabId: activeTab().id! },
       func: listExternalServices
     });
-    const domains = result.result;
+    const domains = result.result as string[];
     if (domains.length === 0) {
       showMessage("Esta web no ha cargado servicios externos permitidos.");
       return;
@@ -668,15 +642,14 @@ scanButton.addEventListener("click", async () => {
 async function init() {
   try {
     const saved = await chrome.storage.local.get({ theme: null });
-    applyTheme(saved.theme || currentTheme());
+    applyTheme((saved.theme as string | null) || currentTheme());
     versionText.textContent = chrome.runtime.getManifest().version;
 
     await loadCurrentTab();
     await refreshStatus();
 
     await loadEasyPrivacyIndex();
-    const names = new Set([...Object.values(RULE_INDEX).map((e) => e.label), ...Object.values(easyPrivacyIndex)]);
-    domainCount.textContent = formatNumber(names.size);
+    domainCount.textContent = formatNumber(countKnownTrackers(easyPrivacyIndex));
 
     if (!CAN_COUNT) {
       renderRefreshHint();

@@ -2,7 +2,7 @@
 // with a hyphen, 253 characters at most. Rejects "a..b", "-x", "x-.com" and "a.com/".
 const HOSTNAME_REGEX = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/i;
 
-function isValidHostname(hostname) {
+function isValidHostname(hostname: unknown): hostname is string {
   return typeof hostname === "string" && hostname.length <= 253 && HOSTNAME_REGEX.test(hostname);
 }
 

@@ -1,6 +1,6 @@
 // Antifraud systems, cookie consent managers and A/B testing tools are not
 // listed: blocking them breaks shops and payments.
-const CATEGORIES = [
+const CATEGORIES: Category[] = [
   {
     id: 1,
     name: "Grabación de sesión",
@@ -177,15 +177,15 @@ const TRACKING_COOKIE_PATTERNS = [
 
 const TRACKING_COOKIE_REGEXES = TRACKING_COOKIE_PATTERNS.map((source) => new RegExp(source));
 
-function isTrackingCookieName(name) {
+function isTrackingCookieName(name: string): boolean {
   return TRACKING_COOKIE_REGEXES.some((regex) => regex.test(name));
 }
 
-function cleanCookieDomain(domain) {
+function cleanCookieDomain(domain: string): string {
   return domain.replace(/^\./, "").toLowerCase();
 }
 
-function isTrackingCookie(cookie, trackerDomains) {
+function isTrackingCookie(cookie: CookieInfo, trackerDomains: Set<string>): boolean {
   // Check the domain and each parent: a.b.tracker.com, b.tracker.com, tracker.com
   const parts = cleanCookieDomain(cookie.domain).split(".");
   for (let i = 0; i < parts.length - 1; i++) {
@@ -196,8 +196,8 @@ function isTrackingCookie(cookie, trackerDomains) {
   return isTrackingCookieName(cookie.name);
 }
 
-function cookieRemovalDetails(cookie) {
-  const details = {
+function cookieRemovalDetails(cookie: CookieInfo): chrome.cookies.CookieDetails {
+  const details: chrome.cookies.CookieDetails = {
     url: (cookie.secure ? "https" : "http") + "://" + cleanCookieDomain(cookie.domain) + (cookie.path || "/"),
     name: cookie.name,
     storeId: cookie.storeId
@@ -213,7 +213,7 @@ function cookieRemovalDetails(cookie) {
 //   domains: category * 1000 + position         (e.g. 3002)
 //   paths:   category * 1000 + 500 + position   (e.g. 7501)
 //   special rules (payments, HTTPS, pauses) start at 90001
-const RULE_INDEX = {};
+const RULE_INDEX: Record<number, TrackerRule> = {};
 for (const category of CATEGORIES) {
   category.domains.forEach((domain, i) => {
     RULE_INDEX[category.id * 1000 + i + 1] = { categoryId: category.id, label: domain, domain: domain };
@@ -231,7 +231,7 @@ const CHECKOUT_PATTERNS = [
   /\/cart\/checkout/
 ];
 
-function isCheckoutUrl(urlString) {
+function isCheckoutUrl(urlString: string): boolean {
   try {
     const url = new URL(urlString);
     if (url.protocol !== "https:" && url.protocol !== "http:") {

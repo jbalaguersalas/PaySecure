@@ -1,0 +1,17 @@
+{
+  // Shared by the tsconfig.*.json files. The scripts are plain globals (no ES
+  // modules), so importScripts, Firefox "background.scripts" and the HTML
+  // <script> tags keep working. Each program only sees the files it lists:
+  // popup.ts and welcome.ts declare the same names, so they cannot share one.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "types": ["chrome"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmitOnError": true,
+    "newLine": "lf",
+    "rootDir": "src",
+    "outDir": "build"
+  }
+}

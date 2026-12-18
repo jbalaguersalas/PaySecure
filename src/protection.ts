@@ -1,0 +1,31 @@
+// Exact match or subdomain, in either direction.
+function matchesAny(domain: string, list: string[]): boolean {
+  return list.some((item) => domain === item || domain.endsWith("." + item) || item.endsWith("." + domain));
+}
+
+function isPaymentDomain(domain: string): boolean {
+  return PAYMENT_DOMAINS.some((p) => domain === p || domain.endsWith("." + p));
+}
+
+// Cookies of paused sites, payment gateways and login providers are never touched.
+function isProtectedDomain(cookie: CookieInfo, state: Pick<State, "pausedSites">): boolean {
+  const domain = cleanCookieDomain(cookie.domain);
+  return matchesAny(domain, state.pausedSites) ||
+    matchesAny(domain, PAYMENT_DOMAINS) ||
+    LOGIN_DOMAINS.some((d) => domain === d || domain.endsWith("." + d));
+}
+
+// Fingerprint protection is off on payment, antifraud and login sites,
+// on checkout pages and on paused sites.
+function isFingerprintExempt(host: string | null, url: string, isPaused: boolean): boolean {
+  if (!host) {
+    return true;
+  }
+  const exempt = [...PAYMENT_DOMAINS, ...ANTIFRAUD_DOMAINS, ...LOGIN_DOMAINS];
+  return isCheckoutUrl(url) || isPaused ||
+    exempt.some((d) => host === d || host.endsWith("." + d));
+}
+
+// The browser loads this as a plain script, and the tests read these from `self`
+// (see tests/load-script.js).
+Object.assign(self, { matchesAny, isPaymentDomain, isProtectedDomain, isFingerprintExempt });
