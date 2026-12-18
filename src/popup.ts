@@ -307,7 +307,7 @@ function renderRefreshHint() {
 }
 
 refreshButton.addEventListener("click", () => {
-  clearTimeout(detailTimer ?? undefined);
+  if (detailTimer) clearTimeout(detailTimer);
   detailTimer = null;
   fetchDetails();
 });

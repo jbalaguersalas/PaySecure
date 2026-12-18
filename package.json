@@ -37,6 +37,5 @@
     "url": "https://github.com/jbalaguersalas/PaySecure/issues"
   },
   "homepage": "https://github.com/jbalaguersalas/PaySecure#readme",
-  "main": "background.js",
   "type": "commonjs"
 }

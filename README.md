@@ -1,6 +1,6 @@
 # PaySecure
 
-Extensión de navegador (Manifest V3) para comprar online con menos rastreo. Bloquea rastreadores, publicidad y herramientas que graban la sesión, pero deja pasar lo que hace falta para pagar: pasarelas, verificación del banco y antifraude de las tiendas.
+Extensión de Firefox (Manifest V3) para comprar online con menos rastreo. Bloquea rastreadores, publicidad y herramientas que graban la sesión, pero deja pasar lo que hace falta para pagar: pasarelas, verificación del banco y antifraude de las tiendas.
 
 No envía datos a ningún sitio. El bloqueo lo hace el propio navegador con una lista de reglas (`declarativeNetRequest`).
 
@@ -13,16 +13,12 @@ No envía datos a ningún sitio. El bloqueo lo hace el propio navegador con una 
 
 ## Instalación para probarla
 
-Chrome o Edge:
+Por ahora solo la publico para Firefox:
 
-1. `npm ci && npm run build`
-2. Abre `chrome://extensions` (o `edge://extensions`) y activa el modo de desarrollador.
-3. Pulsa "Cargar descomprimida" y elige la carpeta `build/`.
-
-Firefox (hace falta el paquete, porque su `manifest.json` es distinto):
-
-1. `node tools/build_packages.js`
+1. `npm ci && node tools/build_packages.js`
 2. Abre `about:debugging#/runtime/this-firefox`, pulsa "Cargar complemento temporal" y elige el ZIP de `dist/` (`PaySecure-firefox-X.Y.Z.zip`).
+
+El código también funciona en Chrome y Edge, aunque todavía no está en sus tiendas. Para probarlo, ejecuta `npm run build`, abre `chrome://extensions`, activa el modo de desarrollador y carga la carpeta `build/`.
 
 ## Desarrollo
 
