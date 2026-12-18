@@ -5,8 +5,10 @@
   "manifest_version": 3,
   "private": true,
   "scripts": {
+    "build": "node tools/build.js",
+    "typecheck": "node tools/build.js --check",
     "lint": "eslint .",
-    "test": "node --test",
+    "test": "node tools/build.js && node --test",
     "security-audit": "npm audit --audit-level high"
   },
   "keywords": [
@@ -19,7 +21,10 @@
   "author": "jbalaguersalas",
   "license": "GPL-3.0-or-later",
   "devDependencies": {
-    "eslint": "^10.17.0"
+    "@types/chrome": "0.3.10",
+    "eslint": "^10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
   },
   "engines": {
     "node": ">=18.0.0"

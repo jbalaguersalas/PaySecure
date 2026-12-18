@@ -1,0 +1,6 @@
+{
+  // Runs inside the web page (MAIN world): no extension APIs there, so no chrome types
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "types": [] },
+  "files": ["src/fingerprint.ts"]
+}

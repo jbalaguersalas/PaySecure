@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.base.json",
+  "files": [
+    "src/types.d.ts",
+    "src/lists.ts",
+    "src/permissions.ts",
+    "src/welcome.ts"
+  ]
+}

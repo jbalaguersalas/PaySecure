@@ -1,0 +1,17 @@
+{
+  // Service worker (Chrome/Edge) and background scripts (Firefox)
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2023", "WebWorker"] },
+  "files": [
+    "src/types.d.ts",
+    "src/lists.ts",
+    "src/validation.ts",
+    "src/rules.ts",
+    "src/protection.ts",
+    "src/checkout.ts",
+    "src/fingerprint-scripts.ts",
+    "src/counters.ts",
+    "src/messages.ts",
+    "src/background.ts"
+  ]
+}
