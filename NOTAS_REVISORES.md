@@ -16,7 +16,7 @@ to declarativeNetRequest format by tools/build_lists.js (included in the
 source repository). Rules affecting payment gateways, anti-fraud and
 login providers are removed so payments keep working.
 
-**2. fingerprint.js (registered in the MAIN world, opt-in, off by default)**
+**2. fingerprint.js, compiled from src/fingerprint.ts (registered in the MAIN world, opt-in, off by default)**
 Anti-fingerprinting protection similar to Brave's "farbling": adds tiny,
 per-site deterministic noise to Canvas, WebGL, AudioBuffer readbacks and
 reduces navigator.hardwareConcurrency/deviceMemory/languages entropy.

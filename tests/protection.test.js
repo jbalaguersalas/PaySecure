@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const { loadScripts } = require("./load-script");
 
 const { isProtectedDomain, isPaymentDomain, isFingerprintExempt, matchesAny } = loadScripts([
-  "lists.js", "src/protection.js"
+  "lists.js", "protection.js"
 ]);
 
 const state = { pausedSites: ["tienda.es"] };

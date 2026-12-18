@@ -15,8 +15,9 @@ No envía datos a ningún sitio. El bloqueo lo hace el propio navegador con una 
 
 Chrome o Edge:
 
-1. Abre `chrome://extensions` (o `edge://extensions`) y activa el modo de desarrollador.
-2. Pulsa "Cargar descomprimida" y elige la carpeta del repositorio.
+1. `npm ci && npm run build`
+2. Abre `chrome://extensions` (o `edge://extensions`) y activa el modo de desarrollador.
+3. Pulsa "Cargar descomprimida" y elige la carpeta `build/`.
 
 Firefox (hace falta el paquete, porque su `manifest.json` es distinto):
 
@@ -25,10 +26,14 @@ Firefox (hace falta el paquete, porque su `manifest.json` es distinto):
 
 ## Desarrollo
 
+El código está en `src/` (TypeScript) y se compila a `build/`, que es lo que carga el navegador.
+
 ```bash
 npm ci
+npm run build      # compila src/ y deja la extensión en build/
+npm run typecheck  # solo comprueba los tipos
 npm run lint
-npm test
+npm test           # compila y pasa los tests sobre build/
 ```
 
 ### Regenerar las reglas de EasyPrivacy

@@ -3,12 +3,12 @@ const path = require("path");
 const vm = require("vm");
 const assert = require("node:assert");
 
-// The extension scripts are plain browser scripts (no modules). This runs them
-// in an isolated context and returns what they publish on `self`.
-// `paths` are relative to the repo root and run in the given order.
+// The extension scripts are plain browser scripts (no modules). This runs the
+// compiled ones (build/, see tools/build.js) in an isolated context and returns
+// what they publish on `self`. `paths` are file names inside build/, run in order.
 function loadScripts(paths) {
   const code = paths.map((relativePath) =>
-    fs.readFileSync(path.join(__dirname, "..", relativePath), "utf8")).join("\n");
+    fs.readFileSync(path.join(__dirname, "..", "build", relativePath), "utf8")).join("\n");
   const sandbox = { self: {}, URL, setTimeout, clearTimeout, Intl };
   vm.runInNewContext(code, sandbox);
   return sandbox.self;

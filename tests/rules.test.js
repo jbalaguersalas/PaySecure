@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const { loadScripts, same } = require("./load-script");
 
 const { buildRules, buildSafeRules, firstFreeSafeRuleId, RULE_IDS } = loadScripts([
-  "lists.js", "src/rules.js"
+  "lists.js", "rules.js"
 ]);
 
 const state = { enabled: true, forceHttps: false, pausedSites: [] };

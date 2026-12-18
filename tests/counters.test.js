@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const { loadScripts, same } = require("./load-script");
 
-const { createRemovedCounter, createFingerprintLog } = loadScripts(["src/counters.js"]);
+const { createRemovedCounter, createFingerprintLog } = loadScripts(["counters.js"]);
 
 // A fake storage where reads and writes can be resolved by hand.
 function fakeStorage(initial = {}) {

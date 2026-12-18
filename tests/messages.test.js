@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const { loadScripts, same } = require("./load-script");
 
-const { isValidSetting, isFromExtensionPage, isValidFingerprintAlert, togglePausedSite } = loadScripts(["lists.js", "src/messages.js"]);
+const { isValidSetting, isFromExtensionPage, isValidFingerprintAlert, togglePausedSite } = loadScripts(["lists.js", "messages.js"]);
 
 test("only known settings with a boolean value are accepted", () => {
   assert.strictEqual(isValidSetting("enabled", true), true);

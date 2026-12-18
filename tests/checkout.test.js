@@ -3,7 +3,7 @@ const assert = require("node:assert");
 const { loadScripts } = require("./load-script");
 
 const { checkoutAlertHost, checkoutAlertKey, notificationIdFor, tabIdFromNotification,
-  checkoutNotification } = loadScripts(["lists.js", "src/protection.js", "src/checkout.js"]);
+  checkoutNotification } = loadScripts(["lists.js", "protection.js", "checkout.js"]);
 
 test("checkoutAlertHost gives the shop to warn about", () => {
   const state = { enabled: true, paymentAlert: true, pausedSites: [] };

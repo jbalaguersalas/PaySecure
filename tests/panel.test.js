@@ -5,7 +5,7 @@ const { loadScripts, same } = require("./load-script");
 const { parseTabUrl, parseBadgeTotal, groupMatchedRules, sumCounts, describeRule,
   categoryShortName, countKnownTrackers, connectionInfo, pendingLabel,
   fingerprintStatusText, autoCleanStatusText, removedCookiesMessage } = loadScripts([
-    "lists.js", "permissions.js", "src/panel.js"
+    "lists.js", "permissions.js", "panel.js"
   ]);
 
 const easyPrivacyIndex = { 101: "analytics doubleclick net" };
