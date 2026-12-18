@@ -1,10 +1,14 @@
 // Cookies removed, saved at most once per delay instead of once per cookie.
 // readTotal() and writeTotal(total) talk to the storage.
-function createRemovedCounter(readTotal, writeTotal, delayMs) {
+function createRemovedCounter(
+  readTotal: () => Promise<number>,
+  writeTotal: (total: number) => Promise<unknown>,
+  delayMs: number
+) {
   let pending = 0;
-  let timer = null;
+  let timer: ReturnType<typeof setTimeout> | null = null;
 
-  function add(amount) {
+  function add(amount: number): void {
     pending += amount;
     if (timer) {
       return;
@@ -29,14 +33,19 @@ function createRemovedCounter(readTotal, writeTotal, delayMs) {
 // so a page can fire it and fake alerts. That cannot be fully closed (both
 // scripts only talk through DOM events, which the page can see), so the damage
 // is capped: maxPerTab alerts per tab and page load.
-function createFingerprintLog(storage, maxPerTab) {
-  const received = new Map(); // tabId -> alerts received this load
+function createFingerprintLog(storage: chrome.storage.StorageArea, maxPerTab: number) {
+  const received = new Map<number, number>(); // tabId -> alerts received this load
   // Written one after another so two simultaneous messages cannot overwrite each other.
-  let queue = Promise.resolve();
+  let queue: Promise<void> = Promise.resolve();
 
-  const keyFor = (tabId) => "fp_" + tabId;
+  const keyFor = (tabId: number) => "fp_" + tabId;
 
-  function record(tabId, kind) {
+  async function readKinds(key: string): Promise<string[]> {
+    const saved = await storage.get({ [key]: [] });
+    return saved[key] as string[];
+  }
+
+  function record(tabId: number, kind: string): Promise<void> {
     const count = received.get(tabId) || 0;
     if (count >= maxPerTab) {
       return queue;
@@ -44,27 +53,25 @@ function createFingerprintLog(storage, maxPerTab) {
     received.set(tabId, count + 1);
     queue = queue.then(async () => {
       const key = keyFor(tabId);
-      const saved = await storage.get({ [key]: [] });
-      if (!saved[key].includes(kind)) {
-        await storage.set({ [key]: [...saved[key], kind] });
+      const kinds = await readKinds(key);
+      if (!kinds.includes(kind)) {
+        await storage.set({ [key]: [...kinds, kind] });
       }
     }).catch(() => {});
     return queue;
   }
 
-  async function kinds(tabId) {
-    const key = keyFor(tabId);
-    const saved = await storage.get({ [key]: [] });
-    return saved[key];
+  function kinds(tabId: number): Promise<string[]> {
+    return readKinds(keyFor(tabId));
   }
 
   // The tab closed: only the count goes.
-  function forget(tabId) {
+  function forget(tabId: number): void {
     received.delete(tabId);
   }
 
   // A new page starts from zero.
-  function reset(tabId) {
+  function reset(tabId: number): Promise<void> {
     forget(tabId);
     return storage.remove(keyFor(tabId));
   }

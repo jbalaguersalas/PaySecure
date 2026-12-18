@@ -3,8 +3,8 @@
 
 const FP_SCRIPT_IDS = ["ps-fingerprint", "ps-fingerprint-bridge"];
 
-function excludePatterns(domains) {
-  const patterns = [];
+function excludePatterns(domains: string[]): string[] {
+  const patterns: string[] = [];
   for (const domain of new Set(domains)) {
     patterns.push("*://" + domain + "/*", "*://*." + domain + "/*");
   }
@@ -12,8 +12,11 @@ function excludePatterns(domains) {
 }
 
 // Firefox does not know matchOriginAsFallback: ask for it without.
-function buildFingerprintScripts(pausedSites, withOriginFallback) {
-  const options = {
+function buildFingerprintScripts(
+  pausedSites: string[],
+  withOriginFallback: boolean
+): chrome.scripting.RegisteredContentScript[] {
+  const options: Omit<chrome.scripting.RegisteredContentScript, "id" | "js" | "css"> = {
     matches: ["http://*/*", "https://*/*"],
     excludeMatches: excludePatterns([
       ...PAYMENT_DOMAINS, ...ANTIFRAUD_DOMAINS, ...LOGIN_DOMAINS, ...pausedSites
@@ -26,8 +29,8 @@ function buildFingerprintScripts(pausedSites, withOriginFallback) {
     options.matchOriginAsFallback = true;
   }
   return [
-    Object.assign({ id: FP_SCRIPT_IDS[0], js: ["fingerprint.js"], world: "MAIN" }, options),
-    Object.assign({ id: FP_SCRIPT_IDS[1], js: ["fingerprint-bridge.js"], world: "ISOLATED" }, options)
+    { ...options, id: FP_SCRIPT_IDS[0], js: ["fingerprint.js"], world: "MAIN" },
+    { ...options, id: FP_SCRIPT_IDS[1], js: ["fingerprint-bridge.js"], world: "ISOLATED" }
   ];
 }
 

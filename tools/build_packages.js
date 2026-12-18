@@ -1,16 +1,18 @@
 #!/usr/bin/env node
-// Builds the store packages from the same code:
+// Builds the store packages from the same code (compiles first, then zips build/):
 //   node tools/build_packages.js
 // dist/ gets a Firefox ZIP and a Chrome/Edge ZIP. They only differ in the
 // manifest ("background" and "browser_specific_settings"). Needs Node 20.15+
 // (zlib.crc32); the ZIP is written with Node's own modules.
 
 const { Buffer } = require("buffer");
+const { execFileSync } = require("child_process");
 const { deflateRawSync, crc32 } = require("zlib");
 const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..");
+const BUILD = path.join(ROOT, "build");
 const DIST = path.join(ROOT, "dist");
 
 // Firefox add-on id. Do not change it once published.
@@ -19,29 +21,11 @@ const FIREFOX_ID = "paysecure@jbalaguersalas";
 // which addons.mozilla.org requires.
 const FIREFOX_MIN_VERSION = "140.0";
 
-// Development files that stay out of the package.
-const EXCLUDE_DIRS = new Set(["tools", "tests", "dist", "_metadata", ".git", "node_modules"]);
-const EXCLUDE_FILES = new Set([
-  "README.md",
-  "DESCRIPCION_TIENDA.md",
-  "NOTAS_REVISORES.md",
-  "sonar-project.properties",
-  "eslint.config.js",
-  "package.json",
-  "package-lock.json",
-  ".nvmrc",
-  ".gitignore",
-  ".DS_Store",
-]);
-EXCLUDE_DIRS.add(".github");
-
 // Files for the package, as relative paths. manifest.json is written separately per store.
-function listFiles(dir = ROOT, files = []) {
+function listFiles(dir = BUILD, files = []) {
   for (const name of fs.readdirSync(dir).sort()) {
-    if (EXCLUDE_DIRS.has(name) || EXCLUDE_FILES.has(name)) continue;
-
     const fullPath = path.join(dir, name);
-    const relativePath = path.relative(ROOT, fullPath).split(path.sep).join("/");
+    const relativePath = path.relative(BUILD, fullPath).split(path.sep).join("/");
 
     if (fs.statSync(fullPath).isDirectory()) {
       listFiles(fullPath, files);
@@ -56,7 +40,7 @@ function listFiles(dir = ROOT, files = []) {
 function firefoxManifest(base) {
   return {
     ...base,
-    background: { scripts: ["lists.js", "src/validation.js", "src/rules.js", "src/protection.js", "src/checkout.js", "src/fingerprint-scripts.js", "src/counters.js", "src/messages.js", "background.js"] },
+    background: { scripts: ["lists.js", "validation.js", "rules.js", "protection.js", "checkout.js", "fingerprint-scripts.js", "counters.js", "messages.js", "background.js"] },
     browser_specific_settings: {
       gecko: {
         id: FIREFOX_ID,
@@ -136,7 +120,9 @@ function build(name, manifest) {
   console.log(`  ${path.relative(ROOT, target)}  (${entries.length} archivos)`);
 }
 
-const base = JSON.parse(fs.readFileSync(path.join(ROOT, "manifest.json"), "utf8"));
+execFileSync(process.execPath, [path.join(__dirname, "build.js")], { stdio: "inherit" });
+
+const base = JSON.parse(fs.readFileSync(path.join(BUILD, "manifest.json"), "utf8"));
 console.log("Paquetes generados:");
 build("firefox", firefoxManifest(base));
 build("chrome-edge", base);

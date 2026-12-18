@@ -6,26 +6,26 @@ const RULE_IDS = {
   ALLOW_PAYMENT_REQUESTS: 90004
 };
 
-const BLOCKED_RESOURCE_TYPES = [
+const BLOCKED_RESOURCE_TYPES: RequestType[] = [
   "script", "image", "xmlhttprequest", "sub_frame",
   "ping", "media", "websocket", "other"
 ];
 
-const PATH_RESOURCE_TYPES = ["script", "image", "xmlhttprequest", "ping", "other"];
+const PATH_RESOURCE_TYPES: RequestType[] = ["script", "image", "xmlhttprequest", "ping", "other"];
 
 // First rule id for safe windows (two rules per tab).
 const SAFE_RULE_BASE = 80000;
 
-function buildRules(state) {
+function buildRules(state: Pick<State, "enabled" | "forceHttps" | "pausedSites">): chrome.declarativeNetRequest.Rule[] {
   if (!state.enabled) {
     return [];
   }
 
-  const rules = [];
+  const rules: chrome.declarativeNetRequest.Rule[] = [];
 
   for (const [id, entry] of Object.entries(RULE_INDEX)) {
     const condition = entry.domain
-      ? { requestDomains: [entry.domain], domainType: "thirdParty", resourceTypes: BLOCKED_RESOURCE_TYPES }
+      ? { requestDomains: [entry.domain], domainType: "thirdParty" as const, resourceTypes: BLOCKED_RESOURCE_TYPES }
       : { urlFilter: entry.filter, resourceTypes: PATH_RESOURCE_TYPES };
     rules.push({ id: Number(id), priority: 1, action: { type: "block" }, condition: condition });
   }
@@ -80,7 +80,7 @@ function buildRules(state) {
   return rules;
 }
 
-function buildSafeRules(tabId, firstId) {
+function buildSafeRules(tabId: number, firstId: number): chrome.declarativeNetRequest.Rule[] {
   return [
     {
       // Everything the page loads goes over HTTPS
@@ -110,7 +110,7 @@ function buildSafeRules(tabId, firstId) {
 }
 
 // safeTabs is { tabId: [rule ids] }. Returns the first pair of ids nobody uses.
-function firstFreeSafeRuleId(safeTabs) {
+function firstFreeSafeRuleId(safeTabs: Record<number, number[]>): number {
   const used = new Set(Object.values(safeTabs).flat());
   let firstId = SAFE_RULE_BASE;
   while (used.has(firstId) || used.has(firstId + 1)) {

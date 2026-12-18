@@ -1,6 +1,6 @@
 // The shop host to warn about, or null when no warning applies
 // (not a checkout, alerts off, or the shop is paused).
-function checkoutAlertHost(url, state) {
+function checkoutAlertHost(url: string, state: Pick<State, "enabled" | "paymentAlert" | "pausedSites">): string | null {
   if (!isCheckoutUrl(url) || !state.enabled || !state.paymentAlert) {
     return null;
   }
@@ -9,21 +9,21 @@ function checkoutAlertHost(url, state) {
 }
 
 // One alert per tab and shop.
-function checkoutAlertKey(tabId, host) {
+function checkoutAlertKey(tabId: number, host: string): string {
   return tabId + "|" + host;
 }
 
-function notificationIdFor(tabId) {
+function notificationIdFor(tabId: number): string {
   return "pay-" + tabId;
 }
 
-function tabIdFromNotification(notificationId) {
+function tabIdFromNotification(notificationId: string): number | null {
   return notificationId.startsWith("pay-") ? Number(notificationId.slice(4)) : null;
 }
 
 // Firefox has no notification buttons: there the whole notification is the button.
-function checkoutNotification(host, withButtons) {
-  const notification = {
+function checkoutNotification(host: string, withButtons: boolean): chrome.notifications.NotificationCreateOptions {
+  const notification: chrome.notifications.NotificationCreateOptions = {
     type: "basic",
     iconUrl: "icons/icon128.png",
     title: "Estás a punto de pagar en " + host,
