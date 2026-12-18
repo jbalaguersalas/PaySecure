@@ -56,7 +56,7 @@ function listFiles(dir = ROOT, files = []) {
 function firefoxManifest(base) {
   return {
     ...base,
-    background: { scripts: ["lists.js", "src/validation.js", "background.js"] },
+    background: { scripts: ["lists.js", "src/validation.js", "src/rules.js", "src/protection.js", "src/checkout.js", "src/fingerprint-scripts.js", "src/counters.js", "src/messages.js", "background.js"] },
     browser_specific_settings: {
       gecko: {
         id: FIREFOX_ID,

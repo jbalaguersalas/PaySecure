@@ -2,23 +2,11 @@
 // Firefox has no importScripts in background scripts: the manifest already
 // lists them in order under "background.scripts".
 if (typeof importScripts === "function" && typeof CATEGORIES === "undefined") {
-  importScripts("lists.js", "src/validation.js");
+  importScripts(
+    "lists.js", "src/validation.js", "src/rules.js", "src/protection.js", "src/checkout.js",
+    "src/fingerprint-scripts.js", "src/counters.js", "src/messages.js"
+  );
 }
-
-// Fixed ids for the special rules. Blocking rules get theirs from RULE_INDEX in lists.js.
-const RULE_IDS = {
-  FORCE_HTTPS: 90001,
-  ALLOW_PAYMENT_PAGES: 90002,
-  ALLOW_PAUSED_SITES: 90003,
-  ALLOW_PAYMENT_REQUESTS: 90004
-};
-
-const BLOCKED_RESOURCE_TYPES = [
-  "script", "image", "xmlhttprequest", "sub_frame",
-  "ping", "media", "websocket", "other"
-];
-
-const PATH_RESOURCE_TYPES = ["script", "image", "xmlhttprequest", "ping", "other"];
 
 const ALL_SITES = { origins: ["<all_urls>"] };
 
@@ -96,70 +84,6 @@ chrome.permissions.onRemoved.addListener(async () => {
   await applyRules(); // also unregisters the fingerprint scripts
 });
 
-function buildRules(state) {
-  if (!state.enabled) {
-    return [];
-  }
-
-  const rules = [];
-
-  for (const [id, entry] of Object.entries(RULE_INDEX)) {
-    const condition = entry.domain
-      ? { requestDomains: [entry.domain], domainType: "thirdParty", resourceTypes: BLOCKED_RESOURCE_TYPES }
-      : { urlFilter: entry.filter, resourceTypes: PATH_RESOURCE_TYPES };
-    rules.push({ id: Number(id), priority: 1, action: { type: "block" }, condition: condition });
-  }
-
-  // Requests to a payment gateway are never blocked, whoever makes them.
-  // Priority 2 beats our own rules and EasyPrivacy (priority 1).
-  rules.push({
-    id: RULE_IDS.ALLOW_PAYMENT_REQUESTS,
-    priority: 2,
-    action: { type: "allow" },
-    condition: { requestDomains: PAYMENT_DOMAINS }
-  });
-
-  // Blocking is only switched off when the tab itself is on the gateway site.
-  // It used to include sub_frame too, but then any gateway iframe embedded in
-  // another site bypassed all blocking, trackers loaded inside it included.
-  rules.push({
-    id: RULE_IDS.ALLOW_PAYMENT_PAGES,
-    priority: 2,
-    action: { type: "allowAllRequests" },
-    condition: {
-      requestDomains: PAYMENT_DOMAINS,
-      resourceTypes: ["main_frame"]
-    }
-  });
-
-  if (state.forceHttps) {
-    rules.push({
-      id: RULE_IDS.FORCE_HTTPS,
-      priority: 1,
-      action: { type: "upgradeScheme" },
-      condition: {
-        urlFilter: "|http://",
-        resourceTypes: ["main_frame"],
-        excludedRequestDomains: ["localhost", "127.0.0.1"]
-      }
-    });
-  }
-
-  if (state.pausedSites.length > 0) {
-    rules.push({
-      id: RULE_IDS.ALLOW_PAUSED_SITES,
-      priority: 3,
-      action: { type: "allowAllRequests" },
-      condition: {
-        requestDomains: state.pausedSites,
-        resourceTypes: ["main_frame", "sub_frame"]
-      }
-    });
-  }
-
-  return rules;
-}
-
 async function applyRules() {
   const state = await getState();
   const oldRules = await chrome.declarativeNetRequest.getDynamicRules();
@@ -188,18 +112,6 @@ async function applyRules() {
   return state;
 }
 
-function matchesAny(domain, list) {
-  return list.some((item) => domain === item || domain.endsWith("." + item) || item.endsWith("." + domain));
-}
-
-// Cookies of paused sites, payment gateways and login providers are never touched.
-function isProtectedDomain(cookie, state) {
-  const domain = cleanCookieDomain(cookie.domain);
-  return matchesAny(domain, state.pausedSites) ||
-    matchesAny(domain, PAYMENT_DOMAINS) ||
-    LOGIN_DOMAINS.some((d) => domain === d || domain.endsWith("." + d));
-}
-
 async function removeCookie(cookie) {
   const details = cookieRemovalDetails(cookie);
   try {
@@ -215,22 +127,12 @@ async function autoCleanActive() {
   return state.enabled && state.autoClean && (await hasSiteAccess());
 }
 
-// Saved at most once a second instead of once per cookie.
-let pendingRemoved = 0;
-let flushTimer = null;
-
-function countRemoved(amount) {
-  pendingRemoved += amount;
-  if (flushTimer) {
-    return;
-  }
-  flushTimer = setTimeout(async () => {
-    const saved = await chrome.storage.local.get({ cookiesRemoved: 0 });
-    await chrome.storage.local.set({ cookiesRemoved: saved.cookiesRemoved + pendingRemoved });
-    pendingRemoved = 0;
-    flushTimer = null;
-  }, 1000);
-}
+const removedCounter = createRemovedCounter(
+  async () => (await chrome.storage.local.get({ cookiesRemoved: 0 })).cookiesRemoved,
+  (total) => chrome.storage.local.set({ cookiesRemoved: total }),
+  1000
+);
+const countRemoved = removedCounter.add;
 
 chrome.cookies.onChanged.addListener(async (info) => {
   if (info.removed || !(await autoCleanActive())) {
@@ -268,21 +170,8 @@ async function getStatus() {
     ok: true,
     state: await getState(),
     siteAccess: await hasSiteAccess(),
-    cookiesRemoved: saved.cookiesRemoved + pendingRemoved
+    cookiesRemoved: saved.cookiesRemoved + removedCounter.pending()
   };
-}
-
-// fingerprint.js is only injected when the user turns it on and grants the
-// permission, and never on payment, antifraud, login or paused sites.
-
-const FP_SCRIPT_IDS = ["ps-fingerprint", "ps-fingerprint-bridge"];
-
-function excludePatterns(domains) {
-  const patterns = [];
-  for (const domain of new Set(domains)) {
-    patterns.push("*://" + domain + "/*", "*://*." + domain + "/*");
-  }
-  return patterns;
 }
 
 async function syncFingerprintScripts() {
@@ -298,71 +187,23 @@ async function syncFingerprintScripts() {
       return;
     }
 
-    const common = {
-      matches: ["http://*/*", "https://*/*"],
-      excludeMatches: excludePatterns([
-        ...PAYMENT_DOMAINS, ...ANTIFRAUD_DOMAINS, ...LOGIN_DOMAINS, ...state.pausedSites
-      ]),
-      allFrames: true,
-      matchOriginAsFallback: true,
-      runAt: "document_start",
-      persistAcrossSessions: true
-    };
-    const scripts = (options) => [
-      Object.assign({ id: FP_SCRIPT_IDS[0], js: ["fingerprint.js"], world: "MAIN" }, options),
-      Object.assign({ id: FP_SCRIPT_IDS[1], js: ["fingerprint-bridge.js"], world: "ISOLATED" }, options)
-    ];
     try {
-      await chrome.scripting.registerContentScripts(scripts(common));
+      await chrome.scripting.registerContentScripts(buildFingerprintScripts(state.pausedSites, true));
     } catch {
-      // Firefox does not know matchOriginAsFallback: register without it.
-      // eslint-disable-next-line no-unused-vars
-      const { matchOriginAsFallback, ...withoutFallback } = common;
-      await chrome.scripting.registerContentScripts(scripts(withoutFallback));
+      await chrome.scripting.registerContentScripts(buildFingerprintScripts(state.pausedSites, false));
     }
   } catch (error) {
     console.warn("PaySecure: no se pudo activar la protección de huella.", error);
   }
 }
 
-// Fingerprint attempts per tab, written one after another so two
-// simultaneous messages cannot overwrite each other.
-let fingerprintQueue = Promise.resolve();
-
-// The event name shared by fingerprint.js and the bridge is derived from the date,
-// so a page can fire it and fake alerts. That cannot be fully closed (both
-// scripts only talk through DOM events, which the page can see), so the damage
-// is capped: 50 alerts per tab and page load.
 const MAX_FINGERPRINT_MESSAGES = 50;
-const fingerprintMessageCount = new Map(); // tabId -> alerts received this load
-
-function recordFingerprint(tabId, kind) {
-  const received = fingerprintMessageCount.get(tabId) || 0;
-  if (received >= MAX_FINGERPRINT_MESSAGES) {
-    return fingerprintQueue;
-  }
-  fingerprintMessageCount.set(tabId, received + 1);
-  fingerprintQueue = fingerprintQueue.then(async () => {
-    const key = "fp_" + tabId;
-    const saved = await chrome.storage.session.get({ [key]: [] });
-    if (!saved[key].includes(kind)) {
-      await chrome.storage.session.set({ [key]: [...saved[key], kind] });
-    }
-  }).catch(() => {});
-  return fingerprintQueue;
-}
-
-async function getFingerprintKinds(tabId) {
-  const key = "fp_" + tabId;
-  const saved = await chrome.storage.session.get({ [key]: [] });
-  return saved[key];
-}
+const fingerprintLog = createFingerprintLog(chrome.storage.session, MAX_FINGERPRINT_MESSAGES);
 
 // A new page starts the count from zero.
 chrome.webNavigation.onCommitted.addListener((details) => {
   if (details.frameId === 0) {
-    fingerprintMessageCount.delete(details.tabId);
-    chrome.storage.session.remove("fp_" + details.tabId);
+    fingerprintLog.reset(details.tabId);
   }
 });
 
@@ -371,7 +212,7 @@ async function handleMessage(message) {
     const status = await getStatus();
     if (Number.isInteger(message.tabId)) {
       status.safeTab = await isSafeTab(message.tabId);
-      status.fingerprintKinds = await getFingerprintKinds(message.tabId);
+      status.fingerprintKinds = await fingerprintLog.kinds(message.tabId);
     }
     return status;
   }
@@ -385,8 +226,7 @@ async function handleMessage(message) {
   }
 
   if (message.type === "setSetting") {
-    const allowedKeys = ["enabled", "forceHttps", "autoClean", "fingerprint", "paymentAlert"];
-    if (!allowedKeys.includes(message.key) || typeof message.value !== "boolean") {
+    if (!isValidSetting(message.key, message.value)) {
       return { ok: false, error: "Ajuste no válido" };
     }
     await saveState({ [message.key]: message.value });
@@ -402,11 +242,7 @@ async function handleMessage(message) {
       return { ok: false, error: "Sitio no válido" };
     }
     const current = await getState();
-    const hostname = message.hostname.toLowerCase();
-    const pausedSites = current.pausedSites.includes(hostname)
-      ? current.pausedSites.filter((site) => site !== hostname)
-      : [...current.pausedSites, hostname];
-    await saveState({ pausedSites: pausedSites });
+    await saveState({ pausedSites: togglePausedSite(current.pausedSites, message.hostname) });
     await applyRules();
     return getStatus();
   }
@@ -417,15 +253,14 @@ async function handleMessage(message) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   // Alerts from fingerprint-bridge.js come from a web page, so validate everything.
   if (message && message.type === "fingerprintAttempt") {
-    if (sender.tab && FINGERPRINT_KINDS.includes(message.kind)) {
-      recordFingerprint(sender.tab.id, message.kind);
+    if (isValidFingerprintAlert(message, sender)) {
+      fingerprintLog.record(sender.tab.id, message.kind);
     }
     return false;
   }
 
   // Everything else is only accepted from the extension's own pages.
-  const extensionPage = chrome.runtime.getURL("");
-  if (sender.id !== chrome.runtime.id || !sender.url || !sender.url.startsWith(extensionPage)) {
+  if (!isFromExtensionPage(sender, chrome.runtime.id, chrome.runtime.getURL(""))) {
     return false;
   }
 
@@ -438,8 +273,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // On a checkout page the user can move that same tab to its own window
 // without reloading it (the cart is kept), with extra rules for that tab only.
 
-const SAFE_RULE_BASE = 80000; // first rule id for safe windows
-
 // Safe tabs as { tabId: [rule ids] }. Session storage clears when the browser closes.
 async function getSafeTabs() {
   const saved = await chrome.storage.session.get({ safeTabs: {} });
@@ -451,46 +284,12 @@ async function isSafeTab(tabId) {
   return Boolean(safeTabs[tabId]);
 }
 
-function buildSafeRules(tabId, firstId) {
-  return [
-    {
-      // Everything the page loads goes over HTTPS
-      id: firstId,
-      priority: 4,
-      action: { type: "upgradeScheme" },
-      condition: {
-        urlFilter: "|http://",
-        tabIds: [tabId],
-        excludedRequestDomains: ["localhost", "127.0.0.1"]
-      }
-    },
-    {
-      // No third-party beacons or websockets (used to follow what you do while paying).
-      // Payment gateways are excluded.
-      id: firstId + 1,
-      priority: 1,
-      action: { type: "block" },
-      condition: {
-        tabIds: [tabId],
-        domainType: "thirdParty",
-        resourceTypes: ["ping", "websocket"],
-        excludedRequestDomains: PAYMENT_DOMAINS
-      }
-    }
-  ];
-}
-
 async function openSafeWindow(tabId) {
   const tab = await chrome.tabs.get(tabId);
   const safeTabs = await getSafeTabs();
 
   if (!safeTabs[tabId]) {
-    const used = new Set(Object.values(safeTabs).flat());
-    let firstId = SAFE_RULE_BASE;
-    while (used.has(firstId) || used.has(firstId + 1)) {
-      firstId += 2;
-    }
-    const rules = buildSafeRules(tabId, firstId);
+    const rules = buildSafeRules(tabId, firstFreeSafeRuleId(safeTabs));
     await chrome.declarativeNetRequest.updateSessionRules({ addRules: rules });
     safeTabs[tabId] = rules.map((rule) => rule.id);
     await chrome.storage.session.set({ safeTabs: safeTabs });
@@ -519,7 +318,7 @@ async function openSafeWindow(tabId) {
 }
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
-  fingerprintMessageCount.delete(tabId);
+  fingerprintLog.forget(tabId);
   const safeTabs = await getSafeTabs();
   if (safeTabs[tabId]) {
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: safeTabs[tabId] });
@@ -532,48 +331,28 @@ async function checkForCheckout(details) {
   if (details.frameId !== 0 || !isCheckoutUrl(details.url)) {
     return;
   }
-  const state = await getState();
-  if (!state.enabled || !state.paymentAlert || (await isSafeTab(details.tabId))) {
-    return;
-  }
-  const host = new URL(details.url).hostname.replace(/^www\./, "");
-  if (matchesAny(host, state.pausedSites)) {
+  const host = checkoutAlertHost(details.url, await getState());
+  if (!host || (await isSafeTab(details.tabId))) {
     return;
   }
 
-  // One alert per tab and shop.
-  const key = details.tabId + "|" + host;
+  const key = checkoutAlertKey(details.tabId, host);
   const saved = await chrome.storage.session.get({ alerted: [] });
   if (saved.alerted.includes(key)) {
     return;
   }
   await chrome.storage.session.set({ alerted: [...saved.alerted, key] });
 
-  const notification = {
-    type: "basic",
-    iconUrl: "icons/icon128.png",
-    title: "Estás a punto de pagar en " + host,
-    message: "Puedes terminar la compra en una ventana aparte, con protección reforzada. Tu carrito se mantiene.",
-    priority: 1
-  };
-  const id = "pay-" + details.tabId;
+  const id = notificationIdFor(details.tabId);
   try {
-    await chrome.notifications.create(id, Object.assign({
-      buttons: [{ title: "Abrir ventana segura" }, { title: "Ahora no" }]
-    }, notification));
+    await chrome.notifications.create(id, checkoutNotification(host, true));
   } catch (error) {
-    // Firefox has no notification buttons: clicking the notification opens the window.
-    notification.message = "Pulsa aquí para terminar la compra en una ventana aparte, con protección reforzada. Tu carrito se mantiene.";
-    await chrome.notifications.create(id, notification).catch(() => {});
+    await chrome.notifications.create(id, checkoutNotification(host, false)).catch(() => {});
   }
 }
 
 chrome.webNavigation.onCommitted.addListener(checkForCheckout);
 chrome.webNavigation.onHistoryStateUpdated.addListener(checkForCheckout); // single-page apps
-
-function tabIdFromNotification(notificationId) {
-  return notificationId.startsWith("pay-") ? Number(notificationId.slice(4)) : null;
-}
 
 // onButtonClicked does not exist in Firefox
 if (chrome.notifications.onButtonClicked) {

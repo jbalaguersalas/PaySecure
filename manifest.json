@@ -18,7 +18,7 @@
   ],
   "background": {
     "service_worker": "background.js",
-    "scripts": ["lists.js", "src/validation.js", "permissions.js", "background.js"]
+    "scripts": ["lists.js", "src/validation.js", "src/rules.js", "src/protection.js", "src/checkout.js", "src/fingerprint-scripts.js", "src/counters.js", "src/messages.js", "permissions.js", "background.js"]
   },
   "icons": {
     "16": "icons/icon16.png",
