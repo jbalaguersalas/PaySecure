@@ -63,3 +63,8 @@ function onSiteAccessChange(callback) {
 function formatNumber(value) {
   return new Intl.NumberFormat("es-ES", { useGrouping: "always" }).format(value);
 }
+
+// The tests read this from `self` (see tests/load-script.js).
+if (typeof self !== "undefined") {
+  self.formatNumber = formatNumber;
+}

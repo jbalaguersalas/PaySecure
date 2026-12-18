@@ -114,11 +114,6 @@ function isPausedHere() {
   return currentHost !== null && state.pausedSites.includes(currentHost);
 }
 
-function categoryShort(categoryId) {
-  const category = CATEGORIES.find((c) => c.id === categoryId);
-  return category ? category.short : "";
-}
-
 
 function showView(view) {
   const toSettings = view === "settings";
@@ -158,13 +153,11 @@ async function loadCurrentTab() {
   if (!currentTab || !currentTab.url) {
     return;
   }
-  try {
-    const url = new URL(currentTab.url);
-    if (url.protocol === "https:" || url.protocol === "http:") {
-      currentHost = url.hostname.replace(/^www\./, "");
-      currentIsHttps = url.protocol === "https:";
-    }
-  } catch (error) {
+  const parsed = parseTabUrl(currentTab.url);
+  if (parsed) {
+    currentHost = parsed.host;
+    currentIsHttps = parsed.isHttps;
+  } else {
     currentHost = null; // internal browser pages
   }
 }
@@ -172,8 +165,7 @@ async function loadCurrentTab() {
 
 async function readLiveTotal() {
   const text = await chrome.action.getBadgeText({ tabId: currentTab.id });
-  const number = parseInt(text, 10);
-  return Number.isNaN(number) ? 0 : number;
+  return parseBadgeTotal(text);
 }
 
 function renderTotal(animate) {
@@ -200,15 +192,6 @@ async function liveTick() {
   }
 }
 
-
-function describeRule(rule) {
-  if (rule.rulesetId === EASYPRIVACY_RULESET) {
-    const label = easyPrivacyIndex[rule.ruleId];
-    return label ? { label: label, categoryId: 8 } : null;
-  }
-  const entry = RULE_INDEX[rule.ruleId];
-  return entry ? { label: entry.label, categoryId: entry.categoryId } : null;
-}
 
 async function loadEasyPrivacyIndex() {
   try {
@@ -241,21 +224,9 @@ async function fetchDetails() {
   detailFetches++;
   try {
     const result = await chrome.declarativeNetRequest.getMatchedRules({ tabId: currentTab.id });
-    const groups = {};
-    for (const info of result.rulesMatchedInfo) {
-      const entry = describeRule(info.rule);
-      if (!entry) {
-        continue; // special rules and exceptions
-      }
-      const key = entry.categoryId + "|" + entry.label;
-      if (!groups[key]) {
-        groups[key] = { ruleId: key, label: entry.label, categoryId: entry.categoryId, count: 0 };
-      }
-      groups[key].count++;
-    }
-    detailItems = Object.values(groups).sort((a, b) => b.count - a.count);
+    detailItems = groupMatchedRules(result.rulesMatchedInfo, easyPrivacyIndex);
     // Firefox has no badge text, so take the total from the list.
-    const listed = detailItems.reduce((sum, item) => sum + item.count, 0);
+    const listed = sumCounts(detailItems);
     if (listed > liveTotal) {
       liveTotal = listed;
       renderTotal(true);
@@ -293,7 +264,7 @@ function renderDetails() {
     domain.title = item.label;
     const tag = document.createElement("span");
     tag.className = "blocked-tag";
-    tag.textContent = categoryShort(item.categoryId);
+    tag.textContent = categoryShortName(item.categoryId);
     const times = document.createElement("span");
     times.className = "blocked-times";
     times.textContent = "×" + item.count;
@@ -311,10 +282,10 @@ function renderRefreshHint() {
       "pero la protección funciona igual. Puedes comprobarlo en Herramientas de desarrollador › Red.";
     return;
   }
-  const listed = detailItems.reduce((sum, item) => sum + item.count, 0);
+  const listed = sumCounts(detailItems);
   const pending = liveTotal - listed;
   refreshButton.hidden = pending <= 0;
-  refreshButton.textContent = "+" + pending + " más · actualizar";
+  refreshButton.textContent = pendingLabel(liveTotal, listed);
   blockedEmpty.hidden = detailItems.length > 0 || liveTotal > 0;
 }
 
@@ -331,11 +302,10 @@ function renderHero() {
 
   connection.hidden = !onSite;
   if (onSite) {
+    const info = connectionInfo(currentIsHttps);
     connection.classList.toggle("is-insecure", !currentIsHttps);
-    connectionText.textContent = currentIsHttps ? "Cifrada" : "No cifrada";
-    connection.title = currentIsHttps
-      ? "Conexión cifrada (HTTPS)"
-      : "Conexión NO cifrada. No introduzcas aquí datos de pago.";
+    connectionText.textContent = info.text;
+    connection.title = info.title;
   }
 
   let text = "";
@@ -381,9 +351,7 @@ function fingerprintExemptHere() {
   if (!currentHost) {
     return true;
   }
-  const exempt = [...PAYMENT_DOMAINS, ...ANTIFRAUD_DOMAINS, ...LOGIN_DOMAINS];
-  return isCheckoutUrl(currentTab.url) || isPausedHere() ||
-    exempt.some((d) => currentHost === d || currentHost.endsWith("." + d));
+  return isFingerprintExempt(currentHost, currentTab.url, isPausedHere());
 }
 
 function renderFingerprint() {
@@ -405,9 +373,7 @@ function renderFingerprint() {
     fpStatus.textContent = "En pausa aquí para que tu banco te reconozca";
     return;
   }
-  fpStatus.textContent = fingerprintKinds.length === 0
-    ? "Protegida · sin intentos en esta página"
-    : fingerprintKinds.length + (fingerprintKinds.length === 1 ? " intento frenado" : " intentos frenados");
+  fpStatus.textContent = fingerprintStatusText(fingerprintKinds);
   for (const kind of fingerprintKinds) {
     const chip = document.createElement("span");
     chip.className = "fp-chip";
@@ -428,9 +394,7 @@ function renderSettings() {
 
   const autoCleanOn = state.autoClean && siteAccess;
   autoCleanToggle.checked = autoCleanOn;
-  autoCleanText.textContent = autoCleanOn
-    ? "Activa · " + formatNumber(cookiesRemoved) + (cookiesRemoved === 1 ? " cookie eliminada" : " cookies eliminadas")
-    : "Borra cookies de rastreo al instante";
+  autoCleanText.textContent = autoCleanStatusText(autoCleanOn, cookiesRemoved);
 }
 
 function render() {
@@ -603,10 +567,7 @@ cookieButton.addEventListener("click", async () => {
       args: [TRACKING_COOKIE_PATTERNS]
     });
     const removed = result.result;
-    showMessage(removed === 0
-      ? "No había cookies de rastreo en esta web."
-      : removed + (removed === 1 ? " cookie de rastreo borrada." : " cookies de rastreo borradas.") +
-        " Tu carrito y tu sesión siguen intactos.");
+    showMessage(removedCookiesMessage(removed));
   } catch (error) {
     showMessage("El navegador no permite modificar esta página.", true);
   } finally {
@@ -630,10 +591,6 @@ function listExternalServices() {
     }
   }
   return Object.entries(found).sort((a, b) => b[1] - a[1]).map((pair) => pair[0]);
-}
-
-function isPaymentDomain(domain) {
-  return PAYMENT_DOMAINS.some((p) => domain === p || domain.endsWith("." + p));
 }
 
 scanButton.addEventListener("click", async () => {
@@ -675,8 +632,7 @@ async function init() {
     await refreshStatus();
 
     await loadEasyPrivacyIndex();
-    const names = new Set([...Object.values(RULE_INDEX).map((e) => e.label), ...Object.values(easyPrivacyIndex)]);
-    domainCount.textContent = formatNumber(names.size);
+    domainCount.textContent = formatNumber(countKnownTrackers(easyPrivacyIndex));
 
     if (!CAN_COUNT) {
       renderRefreshHint();
