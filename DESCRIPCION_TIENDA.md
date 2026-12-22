@@ -27,7 +27,7 @@ Cada vez que entras en una tienda online, decenas de servicios externos se carga
 
 **Pensada para no estorbar al pagar**
 
-Más de 40 pasarelas de pago y métodos de financiación (Stripe, PayPal, Redsys, Bizum, Adyen, Klarna, SeQura y otros) y las ventanas de verificación de tu banco quedan siempre fuera del bloqueo. Tampoco tocamos los sistemas antifraude que usan las tiendas para aprobar tu compra. Y si una web concreta no se comporta como debería, puedes pausar la protección solo en ella con un clic.
+Más de 40 pasarelas de pago y métodos de financiación (Stripe, PayPal, Redsys, Bizum, Adyen, Klarna, SeQura y otros) y servicios de verificación bancaria como Cardinal o Arcot quedan fuera del bloqueo. Tampoco tocamos los sistemas antifraude que usan las tiendas para aprobar tu compra. Y si una web concreta no se comporta como debería, puedes pausar la protección solo en ella con un clic.
 
 **Tu privacidad, empezando por la nuestra**
 
