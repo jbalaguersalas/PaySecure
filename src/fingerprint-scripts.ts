@@ -11,7 +11,7 @@ function excludePatterns(domains: string[]): string[] {
   return patterns;
 }
 
-// Firefox does not know matchOriginAsFallback: ask for it without.
+// Old browsers reject matchOriginAsFallback (Firefox added it in 128): then ask without it.
 function buildFingerprintScripts(
   pausedSites: string[],
   withOriginFallback: boolean

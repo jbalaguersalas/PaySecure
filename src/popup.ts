@@ -595,7 +595,13 @@ cookieButton.addEventListener("click", async () => {
 // Runs inside the page. Only reads the URLs of loaded resources.
 function listExternalServices(): string[] {
   const host = location.hostname;
-  const base = host.split(".").slice(-2).join(".");
+  // Declared here: this function is sent to the page on its own.
+  const doubleSuffixes = [
+    "com.es", "org.es", "nom.es", "co.uk", "org.uk", "com.mx", "com.ar", "com.br",
+    "com.co", "com.pe", "com.ve", "com.au", "co.nz", "co.jp", "co.in", "co.za", "com.tr"
+  ];
+  const labels = host.split(".");
+  const base = labels.slice(doubleSuffixes.includes(labels.slice(-2).join(".")) ? -3 : -2).join(".");
   const found: Record<string, number> = {};
   for (const entry of performance.getEntriesByType("resource")) {
     try {

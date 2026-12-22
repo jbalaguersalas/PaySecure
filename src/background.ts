@@ -23,7 +23,8 @@ const TRACKER_DOMAINS = new Set(CATEGORIES.flatMap((category) => category.domain
 
 // Domains EasyPrivacy blocks entirely, for the cookie cleaner.
 // Domains with only some paths blocked are left out.
-fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
+// The cleaner waits for it: the browser may wake this script just to sweep.
+const trackerListLoaded = fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
   .then((response) => response.json())
   .then((domains) => {
     for (const domain of domains) {
@@ -55,7 +56,20 @@ async function hasSiteAccess(): Promise<boolean> {
   return cachedAccess;
 }
 
-chrome.storage.onChanged.addListener(() => { cachedState = null; });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && Object.keys(changes).some((key) => key in DEFAULT_STATE)) {
+    cachedState = null;
+  }
+});
+
+// Runs tasks one after another, and keeps going after one fails. A queued task
+// must not queue another one: it would wait for itself.
+let lastTask: Promise<unknown> = Promise.resolve();
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = lastTask.then(task);
+  lastTask = result.catch(() => {});
+  return result;
+}
 // The popup can be closed by the browser's permission prompt (it happens on
 // Windows), so the feature the user was turning on is noted in
 // "pendingFeature" and finished here.
@@ -72,7 +86,7 @@ chrome.permissions.onAdded.addListener(async () => {
   }
   await chrome.storage.session.remove("pendingFeature");
   await sweepAllCookies();
-  await syncFingerprintScripts();
+  await enqueue(syncFingerprintScripts);
 });
 
 // Permission removed (e.g. from chrome://extensions): turn off what depended on it.
@@ -84,7 +98,12 @@ chrome.permissions.onRemoved.addListener(async () => {
   await applyRules(); // also unregisters the fingerprint scripts
 });
 
-async function applyRules(): Promise<State> {
+// Queued: two at once would read the same old rules and repeat their ids.
+function applyRules(): Promise<State> {
+  return enqueue(replaceRules);
+}
+
+async function replaceRules(): Promise<State> {
   const state = await getState();
   const oldRules = await chrome.declarativeNetRequest.getDynamicRules();
 
@@ -139,6 +158,7 @@ chrome.cookies.onChanged.addListener(async (info) => {
     return;
   }
   const state = await getState();
+  await trackerListLoaded;
   if (isTrackingCookie(info.cookie, TRACKER_DOMAINS) && !isProtectedDomain(info.cookie, state)) {
     if (await removeCookie(info.cookie)) {
       countRemoved(1);
@@ -146,12 +166,21 @@ chrome.cookies.onChanged.addListener(async (info) => {
   }
 });
 
+// Every cookie store (containers, private windows), partitioned cookies included.
+async function getAllCookies(filter: chrome.cookies.GetAllDetails = {}): Promise<chrome.cookies.Cookie[]> {
+  const stores = await chrome.cookies.getAllCookieStores();
+  const lists = await Promise.all(stores.map((store) =>
+    chrome.cookies.getAll({ ...filter, storeId: store.id, partitionKey: {} })));
+  return lists.flat();
+}
+
 async function sweepAllCookies(): Promise<number> {
   if (!(await autoCleanActive())) {
     return 0;
   }
   const state = await getState();
-  const cookies = await chrome.cookies.getAll({});
+  await trackerListLoaded;
+  const cookies = await getAllCookies();
   let removed = 0;
   for (const cookie of cookies) {
     if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
@@ -251,8 +280,11 @@ async function handleMessage(message: IncomingMessage): Promise<Reply> {
     if (!isValidHostname(message.hostname)) {
       return { ok: false, error: "Sitio no válido" };
     }
-    const current = await getState();
-    await saveState({ pausedSites: togglePausedSite(current.pausedSites, message.hostname) });
+    const hostname = message.hostname;
+    await enqueue(async () => {
+      const current = await getState();
+      await saveState({ pausedSites: togglePausedSite(current.pausedSites, hostname) });
+    });
     await applyRules();
     return getStatus();
   }
@@ -314,7 +346,8 @@ async function openSafeWindow(tabId: number): Promise<void> {
   if (tab.url && (await autoCleanActive())) {
     const state = await getState();
     const host = new URL(tab.url).hostname.replace(/^www\./, "");
-    const cookies = await chrome.cookies.getAll({ domain: host });
+    await trackerListLoaded;
+    const cookies = await getAllCookies({ domain: host });
     let removed = 0;
     for (const cookie of cookies) {
       if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
@@ -329,6 +362,11 @@ async function openSafeWindow(tabId: number): Promise<void> {
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   fingerprintLog.forget(tabId);
+  await enqueue(async () => {
+    const saved = await chrome.storage.session.get({ alerted: [] });
+    const alerted = (saved.alerted as string[]).filter((key) => !key.startsWith(tabId + "|"));
+    await chrome.storage.session.set({ alerted: alerted });
+  });
   const safeTabs = await getSafeTabs();
   if (safeTabs[tabId]) {
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: safeTabs[tabId] });
@@ -347,12 +385,18 @@ async function checkForCheckout(details: { frameId: number; url: string; tabId: 
   }
 
   const key = checkoutAlertKey(details.tabId, host);
-  const saved = await chrome.storage.session.get({ alerted: [] });
-  const alerted = saved.alerted as string[];
-  if (alerted.includes(key)) {
+  const isNew = await enqueue(async () => {
+    const saved = await chrome.storage.session.get({ alerted: [] });
+    const alerted = saved.alerted as string[];
+    if (alerted.includes(key)) {
+      return false;
+    }
+    await chrome.storage.session.set({ alerted: [...alerted, key] });
+    return true;
+  });
+  if (!isNew) {
     return;
   }
-  await chrome.storage.session.set({ alerted: [...alerted, key] });
 
   const id = notificationIdFor(details.tabId);
   try {

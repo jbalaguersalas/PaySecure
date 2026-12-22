@@ -7,10 +7,23 @@ function isPaymentDomain(domain: string): boolean {
   return PAYMENT_DOMAINS.some((p) => domain === p || domain.endsWith("." + p));
 }
 
-// Cookies of paused sites, payment gateways and login providers are never touched.
+// The site in the address bar when a partitioned cookie was set, or "".
+function partitionHost(cookie: CookieInfo): string {
+  try {
+    return new URL(cookie.partitionKey!.topLevelSite!).hostname;
+  } catch (error) {
+    return "";
+  }
+}
+
+// Cookies of paused sites, payment gateways and login providers are never touched,
+// nor those that widgets keep inside a paused site or a gateway.
 function isProtectedDomain(cookie: CookieInfo, state: Pick<State, "pausedSites">): boolean {
   const domain = cleanCookieDomain(cookie.domain);
+  const topSite = partitionHost(cookie);
   return matchesAny(domain, state.pausedSites) ||
+    matchesAny(topSite, state.pausedSites) ||
+    isPaymentDomain(topSite) ||
     matchesAny(domain, PAYMENT_DOMAINS) ||
     LOGIN_DOMAINS.some((d) => domain === d || domain.endsWith("." + d));
 }

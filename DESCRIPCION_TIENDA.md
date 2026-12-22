@@ -15,7 +15,7 @@ Cada vez que entras en una tienda online, decenas de servicios externos se carga
 - Filtra la lista pública con criterio: nunca bloquea pasarelas de pago, sistemas antifraude de bancos y tiendas, protecciones anti-bots ni banners de cookies, para que comprar siga funcionando.
 - Detecta el rastreo camuflado: herramientas como Google Analytics o el píxel de Facebook que algunas tiendas sirven desde su propio dominio para esquivar a los bloqueadores.
 - Al no cargarse esos servicios, sus cookies de seguimiento tampoco llegan a crearse.
-- Protección de huella digital (opcional): como hace Brave, añade un ruido mínimo e invisible a los datos que las webs usan para reconocerte (Canvas, WebGL, audio, procesador, memoria, idioma, pantalla y agente de usuario). El ruido es estable dentro de cada web, para no romper nada, y distinto entre webs, así que no pueden seguirte de una tienda a otra. Se pausa en pagos, antifraude e inicio de sesión para que tu banco te siga reconociendo.
+- Protección de huella digital (opcional): como hace Brave, añade un ruido mínimo e invisible a los datos que las webs usan para reconocerte (Canvas, WebGL, audio, procesador, memoria, idioma, pantalla y agente de usuario). El ruido es estable dentro de cada web, para no romper nada, y distinto entre webs, así que no pueden seguirte de una tienda a otra. Se pausa en pagos, antifraude, inicio de sesión y en las verificaciones 3-D Secure que reconoce. Si tu banco no te reconoce al pagar, desactívala mientras terminas la compra.
 - Limpieza automática (opcional): elimina las cookies de rastreo en cuanto una web intenta crearlas, desde que entras hasta que pagas, sin tocar tu carrito ni tu sesión.
 - Limpieza manual con un clic en la web que estás visitando.
 - Diagnóstico: te muestra qué servicios externos carga cada web.
@@ -27,7 +27,7 @@ Cada vez que entras en una tienda online, decenas de servicios externos se carga
 
 **Pensada para no estorbar al pagar**
 
-Más de 40 pasarelas de pago y métodos de financiación (Stripe, PayPal, Redsys, Bizum, Adyen, Klarna, SeQura y otros) y las ventanas de verificación de tu banco quedan siempre fuera del bloqueo. Tampoco tocamos los sistemas antifraude que usan las tiendas para aprobar tu compra. Y si una web concreta no se comporta como debería, puedes pausar la protección solo en ella con un clic.
+Más de 40 pasarelas de pago y métodos de financiación (Stripe, PayPal, Redsys, Bizum, Adyen, Klarna, SeQura y otros) y servicios de verificación bancaria como Cardinal o Arcot quedan fuera del bloqueo. Tampoco tocamos los sistemas antifraude que usan las tiendas para aprobar tu compra. Y si una web concreta no se comporta como debería, puedes pausar la protección solo en ella con un clic.
 
 **Tu privacidad, empezando por la nuestra**
 
