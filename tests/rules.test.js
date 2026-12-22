@@ -61,6 +61,8 @@ test("the local network is never forced to https, also in the safe window", () =
   assert.strictEqual(safe.action.type, "allow");
   assert.strictEqual(safe.priority, upgrade.priority);
   same(upgrade.condition.excludedRequestDomains, ["localhost", "local"]);
+  assert.ok(upgrade.condition.resourceTypes.includes("main_frame"));
+  assert.deepStrictEqual([...safe.condition.resourceTypes], [...upgrade.condition.resourceTypes]);
   for (const rule of [forced, safe]) {
     const local = new RegExp(rule.condition.regexFilter);
     for (const url of ["http://10.0.0.1/", "http://127.0.0.1:8080/x", "http://192.168.1.1/", "http://172.16.0.5/", "http://172.31.9.9/"]) {
