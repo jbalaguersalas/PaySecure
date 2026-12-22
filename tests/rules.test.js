@@ -59,7 +59,7 @@ test("paused sites are allowed everywhere, above the payment rules", () => {
     .find((r) => r.id === RULE_IDS.ALLOW_PAUSED_SITES);
   assert.strictEqual(rule.action.type, "allowAllRequests");
   assert.strictEqual(rule.priority, 3);
-  same(rule.condition.resourceTypes, ["main_frame", "sub_frame"]);
+  same(rule.condition.resourceTypes, ["main_frame"]);
 });
 
 test("with the protection off no rule is added", () => {

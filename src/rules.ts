@@ -70,9 +70,10 @@ function buildRules(state: Pick<State, "enabled" | "forceHttps" | "pausedSites">
       id: RULE_IDS.ALLOW_PAUSED_SITES,
       priority: 3,
       action: { type: "allowAllRequests" },
+      // main_frame only: a paused site embedded elsewhere must not switch blocking off there.
       condition: {
         requestDomains: state.pausedSites,
-        resourceTypes: ["main_frame", "sub_frame"]
+        resourceTypes: ["main_frame"]
       }
     });
   }
