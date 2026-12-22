@@ -362,6 +362,11 @@ async function openSafeWindow(tabId: number): Promise<void> {
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   fingerprintLog.forget(tabId);
+  await enqueue(async () => {
+    const saved = await chrome.storage.session.get({ alerted: [] });
+    const alerted = (saved.alerted as string[]).filter((key) => !key.startsWith(tabId + "|"));
+    await chrome.storage.session.set({ alerted: alerted });
+  });
   const safeTabs = await getSafeTabs();
   if (safeTabs[tabId]) {
     await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: safeTabs[tabId] });
@@ -380,12 +385,18 @@ async function checkForCheckout(details: { frameId: number; url: string; tabId: 
   }
 
   const key = checkoutAlertKey(details.tabId, host);
-  const saved = await chrome.storage.session.get({ alerted: [] });
-  const alerted = saved.alerted as string[];
-  if (alerted.includes(key)) {
+  const isNew = await enqueue(async () => {
+    const saved = await chrome.storage.session.get({ alerted: [] });
+    const alerted = saved.alerted as string[];
+    if (alerted.includes(key)) {
+      return false;
+    }
+    await chrome.storage.session.set({ alerted: [...alerted, key] });
+    return true;
+  });
+  if (!isNew) {
     return;
   }
-  await chrome.storage.session.set({ alerted: [...alerted, key] });
 
   const id = notificationIdFor(details.tabId);
   try {

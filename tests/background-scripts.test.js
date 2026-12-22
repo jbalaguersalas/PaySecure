@@ -26,6 +26,6 @@ test("Chrome (importScripts) and Firefox (build_packages.js) load the same scrip
   assert.deepStrictEqual(firefoxList, importScriptsList);
 });
 
-test("manifest.json lists the same scripts (it also lists permissions.js, which background.js does not use)", () => {
-  assert.deepStrictEqual(manifestList.filter((name) => name !== "permissions.js"), importScriptsList);
+test("manifest.json lists the same scripts", () => {
+  assert.deepStrictEqual(manifestList, importScriptsList);
 });

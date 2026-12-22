@@ -25,7 +25,7 @@ test("there is one script per world, with their ids", () => {
   ]);
 });
 
-test("matchOriginAsFallback is only set when asked (Firefox rejects it)", () => {
+test("matchOriginAsFallback is only set when asked (old browsers reject it)", () => {
   assert.ok(buildFingerprintScripts([], true).every((script) => script.matchOriginAsFallback === true));
   assert.ok(buildFingerprintScripts([], false).every((script) => !("matchOriginAsFallback" in script)));
 });

@@ -156,4 +156,11 @@ test("only changes of the settings drop the cached state", async () => {
   assert.strictEqual(cached(), false);
 });
 
+test("closing a tab forgets its checkout alerts", async () => {
+  const browser = startBackground();
+  browser.session.alerted = ["7|tienda.es", "77|tienda.es"];
+  await browser.chrome.tabs.onRemoved.listeners[0](7);
+  same(browser.session.alerted, ["77|tienda.es"]);
+});
+
 module.exports = { startBackground, later, cookie };
