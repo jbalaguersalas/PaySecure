@@ -146,12 +146,20 @@ chrome.cookies.onChanged.addListener(async (info) => {
   }
 });
 
+// Every cookie store (containers, private windows), partitioned cookies included.
+async function getAllCookies(filter: chrome.cookies.GetAllDetails = {}): Promise<chrome.cookies.Cookie[]> {
+  const stores = await chrome.cookies.getAllCookieStores();
+  const lists = await Promise.all(stores.map((store) =>
+    chrome.cookies.getAll({ ...filter, storeId: store.id, partitionKey: {} })));
+  return lists.flat();
+}
+
 async function sweepAllCookies(): Promise<number> {
   if (!(await autoCleanActive())) {
     return 0;
   }
   const state = await getState();
-  const cookies = await chrome.cookies.getAll({});
+  const cookies = await getAllCookies();
   let removed = 0;
   for (const cookie of cookies) {
     if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
@@ -314,7 +322,7 @@ async function openSafeWindow(tabId: number): Promise<void> {
   if (tab.url && (await autoCleanActive())) {
     const state = await getState();
     const host = new URL(tab.url).hostname.replace(/^www\./, "");
-    const cookies = await chrome.cookies.getAll({ domain: host });
+    const cookies = await getAllCookies({ domain: host });
     let removed = 0;
     for (const cookie of cookies) {
       if (isTrackingCookie(cookie, TRACKER_DOMAINS) && !isProtectedDomain(cookie, state) && (await removeCookie(cookie))) {
