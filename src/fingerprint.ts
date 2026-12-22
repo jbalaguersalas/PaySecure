@@ -57,8 +57,52 @@
     }
     return h >>> 0;
   }
+  function hostnameOf(url: string): string {
+    try {
+      return new URL(url).hostname;
+    } catch (error) {
+      return "";
+    }
+  }
+
+  // Host of the site in the address bar, so an embedded tracker gets different
+  // noise on every shop.
+  function topHostname(): string {
+    try {
+      return window.top!.location.hostname;
+    } catch (error) {
+      // cross-origin top
+    }
+    const ancestors = location.ancestorOrigins;
+    if (ancestors && ancestors.length) {
+      return hostnameOf(ancestors[ancestors.length - 1]);
+    }
+    // Without ancestorOrigins (older Firefox) the referrer is the best guess. It
+    // names the parent, not the top, and is lost if the frame hides or reloads it.
+    let frame: Window = window;
+    try {
+      while (frame.parent !== frame && frame.parent.document) {
+        frame = frame.parent; // about:blank inherits from its parent
+      }
+    } catch (error) {
+      // cross-origin parent
+    }
+    return hostnameOf(frame.document.referrer) || frame.location.hostname;
+  }
+
+  // Short list: enough for the shops our users visit.
+  const DOUBLE_SUFFIXES = [
+    "com.es", "org.es", "nom.es", "co.uk", "org.uk", "com.mx", "com.ar", "com.br",
+    "com.co", "com.pe", "com.ve", "com.au", "co.nz", "co.jp", "co.in", "co.za", "com.tr"
+  ];
+  function siteOf(host: string): string {
+    const labels = host.split(".");
+    const keep = DOUBLE_SUFFIXES.includes(labels.slice(-2).join(".")) ? 3 : 2;
+    return labels.slice(-keep).join(".");
+  }
+
   const DAY = new Date().toISOString().slice(0, 10);
-  const SITE = location.hostname.split(".").slice(-2).join(".");
+  const SITE = siteOf(topHostname());
   const SEED = hash("PaySecure|" + SITE + "|" + DAY);
   const EVENT_NAME = "ps-" + hash("PaySecure-event|" + DAY).toString(36);
 
