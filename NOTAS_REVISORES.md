@@ -23,7 +23,9 @@ reduces navigator.hardwareConcurrency/deviceMemory/languages entropy.
 Function.prototype.toString is proxied only so these wrapped functions
 keep reporting "[native code]"; otherwise anti-bot systems on shopping
 sites would block the user. It is never injected on payment, anti-fraud
-or login domains, nor on checkout pages. It sends nothing anywhere:
+or login domains, and it stays inactive on checkout pages and on
+recognizable 3-D Secure pages (acs., 3ds. hosts, /3ds/ or /acs/ paths),
+checked on every read. It sends nothing anywhere:
 fingerprint-bridge.js only forwards the *type* of attempt (e.g. "Canvas")
 to the extension popup.
 
