@@ -19,6 +19,9 @@ const BLOCKED_RESOURCE_TYPES: RequestType[] = [
 
 const PATH_RESOURCE_TYPES: RequestType[] = ["script", "image", "xmlhttprequest", "ping", "other"];
 
+// Without a list, the browser leaves out main_frame: links to http:// pages would not be upgraded.
+const SAFE_WINDOW_TYPES: RequestType[] = ["main_frame", "stylesheet", "font", "object", ...BLOCKED_RESOURCE_TYPES];
+
 // First rule id for safe windows (three rules per tab).
 const SAFE_RULE_BASE = 80000;
 
@@ -103,6 +106,7 @@ function buildSafeRules(tabId: number, firstId: number): chrome.declarativeNetRe
       condition: {
         urlFilter: "|http://",
         tabIds: [tabId],
+        resourceTypes: SAFE_WINDOW_TYPES,
         excludedRequestDomains: LOCAL_DOMAINS
       }
     },
@@ -123,7 +127,7 @@ function buildSafeRules(tabId: number, firstId: number): chrome.declarativeNetRe
       id: firstId + 2,
       priority: 4,
       action: { type: "allow" },
-      condition: { regexFilter: PRIVATE_IP_HTTP, tabIds: [tabId] }
+      condition: { regexFilter: PRIVATE_IP_HTTP, tabIds: [tabId], resourceTypes: SAFE_WINDOW_TYPES }
     }
   ];
 }
