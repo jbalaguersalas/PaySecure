@@ -4,11 +4,16 @@
 (function () {
   "use strict";
 
-  // Do nothing on checkout pages: banks use these values to confirm it is you.
+  // Do nothing on checkout and 3-D Secure pages: banks use these values to confirm it is you.
   const CHECKOUT = [
     /(^|\/)(checkout|checkouts|payment|payments|pago|pagos|pagar|caja|finalizar-?compra|tramitar-?pedido|realizar-?pedido|onepage|secure-checkout)(\/|$|[?.#_])/,
     /\/order\/confirm/, /\/buy\/spc/, /\/trade\/confirm/, /\/cart\/checkout/
   ];
+  // Whole path segments only, so /acsesorios or /challenges stay protected.
+  const BANK_PATH = /(^|\/)(3ds|3ds2|acs|challenge)(\/|$)/;
+  // Needs a domain after the label: acs.org is not a bank subdomain.
+  const BANK_HOST = /^(acs|3ds|3dsecure)\.[^.]+\.[^.]+/;
+
   try {
     const path = (location.pathname + location.search).toLowerCase();
     if (/^(checkout|pay|secure-?checkout)\./.test(location.hostname) || CHECKOUT.some((r) => r.test(path))) {
