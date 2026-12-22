@@ -51,7 +51,26 @@ test("forceHttps adds the http->https upgrade rule", () => {
   const rule = buildRules(httpState).find((r) => r.id === RULE_IDS.FORCE_HTTPS);
   assert.strictEqual(rule.action.type, "upgradeScheme");
   assert.strictEqual(rule.condition.urlFilter, "|http://");
-  same(rule.condition.excludedRequestDomains, ["localhost", "127.0.0.1"]);
+  same(rule.condition.excludedRequestDomains, ["localhost", "local"]);
+});
+
+test("the local network is never forced to https, also in the safe window", () => {
+  const forced = buildRules(httpState).find((r) => r.id === RULE_IDS.ALLOW_LOCAL_HTTP);
+  const [upgrade, , safe] = buildSafeRules(5, 80000);
+  assert.strictEqual(forced.action.type, "allow");
+  assert.strictEqual(safe.action.type, "allow");
+  assert.strictEqual(safe.priority, upgrade.priority);
+  same(upgrade.condition.excludedRequestDomains, ["localhost", "local"]);
+  for (const rule of [forced, safe]) {
+    const local = new RegExp(rule.condition.regexFilter);
+    for (const url of ["http://10.0.0.1/", "http://127.0.0.1:8080/x", "http://192.168.1.1/", "http://172.16.0.5/", "http://172.31.9.9/"]) {
+      assert.ok(local.test(url), url);
+    }
+    for (const url of ["http://8.8.8.8/", "http://172.32.0.1/", "http://100.1.1.1/", "http://10.ejemplo.com/",
+      "http://192.168.1.1.ejemplo.com/", "http://tienda.es/?ip=http://10.0.0.1/", "https://10.0.0.1/"]) {
+      assert.ok(!local.test(url), url);
+    }
+  }
 });
 
 test("paused sites are allowed everywhere, above the payment rules", () => {
@@ -78,6 +97,6 @@ test("safe window rules upgrade https and block third-party beacons per tab", ()
 
 test("firstFreeSafeRuleId skips the ids already in use", () => {
   assert.strictEqual(firstFreeSafeRuleId({}), 80000);
-  assert.strictEqual(firstFreeSafeRuleId({ 1: [80000, 80001] }), 80002);
-  assert.strictEqual(firstFreeSafeRuleId({ 1: [80000], 2: [80002, 80003] }), 80004);
+  assert.strictEqual(firstFreeSafeRuleId({ 1: [80000, 80001, 80002] }), 80003);
+  assert.strictEqual(firstFreeSafeRuleId({ 1: [80000, 80001], 2: [80003, 80004, 80005] }), 80006);
 });

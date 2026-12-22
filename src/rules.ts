@@ -3,8 +3,14 @@ const RULE_IDS = {
   FORCE_HTTPS: 90001,
   ALLOW_PAYMENT_PAGES: 90002,
   ALLOW_PAUSED_SITES: 90003,
-  ALLOW_PAYMENT_REQUESTS: 90004
+  ALLOW_PAYMENT_REQUESTS: 90004,
+  ALLOW_LOCAL_HTTP: 90005
 };
+
+// Routers and dev servers rarely have HTTPS. "local" covers every *.local name.
+const LOCAL_DOMAINS = ["localhost", "local"];
+// Private IPv4 ranges. DNR cannot exclude a range, so an "allow" rule beats the upgrade.
+const PRIVATE_IP_HTTP = "^http://(10|127|192\\.168|172\\.(1[6-9]|2[0-9]|3[01]))\\.[0-9.]+(:[0-9]+)?/";
 
 const BLOCKED_RESOURCE_TYPES: RequestType[] = [
   "script", "image", "xmlhttprequest", "sub_frame",
@@ -13,7 +19,7 @@ const BLOCKED_RESOURCE_TYPES: RequestType[] = [
 
 const PATH_RESOURCE_TYPES: RequestType[] = ["script", "image", "xmlhttprequest", "ping", "other"];
 
-// First rule id for safe windows (two rules per tab).
+// First rule id for safe windows (three rules per tab).
 const SAFE_RULE_BASE = 80000;
 
 function buildRules(state: Pick<State, "enabled" | "forceHttps" | "pausedSites">): chrome.declarativeNetRequest.Rule[] {
@@ -60,8 +66,14 @@ function buildRules(state: Pick<State, "enabled" | "forceHttps" | "pausedSites">
       condition: {
         urlFilter: "|http://",
         resourceTypes: ["main_frame"],
-        excludedRequestDomains: ["localhost", "127.0.0.1"]
+        excludedRequestDomains: LOCAL_DOMAINS
       }
+    });
+    rules.push({
+      id: RULE_IDS.ALLOW_LOCAL_HTTP,
+      priority: 1,
+      action: { type: "allow" },
+      condition: { regexFilter: PRIVATE_IP_HTTP, resourceTypes: ["main_frame"] }
     });
   }
 
@@ -91,7 +103,7 @@ function buildSafeRules(tabId: number, firstId: number): chrome.declarativeNetRe
       condition: {
         urlFilter: "|http://",
         tabIds: [tabId],
-        excludedRequestDomains: ["localhost", "127.0.0.1"]
+        excludedRequestDomains: LOCAL_DOMAINS
       }
     },
     {
@@ -106,6 +118,12 @@ function buildSafeRules(tabId: number, firstId: number): chrome.declarativeNetRe
         resourceTypes: ["ping", "websocket"],
         excludedRequestDomains: PAYMENT_DOMAINS
       }
+    },
+    {
+      id: firstId + 2,
+      priority: 4,
+      action: { type: "allow" },
+      condition: { regexFilter: PRIVATE_IP_HTTP, tabIds: [tabId] }
     }
   ];
 }
@@ -114,8 +132,8 @@ function buildSafeRules(tabId: number, firstId: number): chrome.declarativeNetRe
 function firstFreeSafeRuleId(safeTabs: Record<number, number[]>): number {
   const used = new Set(Object.values(safeTabs).flat());
   let firstId = SAFE_RULE_BASE;
-  while (used.has(firstId) || used.has(firstId + 1)) {
-    firstId += 2;
+  while (used.has(firstId) || used.has(firstId + 1) || used.has(firstId + 2)) {
+    firstId += 3;
   }
   return firstId;
 }
