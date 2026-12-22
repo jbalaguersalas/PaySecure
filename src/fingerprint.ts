@@ -135,16 +135,18 @@
       Object.defineProperty(proto, name, Object.assign({}, desc, { get: fake }));
     }
 
-    // Flips the last bit of about 1 in 64 visible pixels.
+    // Sets the last bit of about 1 in 32 visible pixels. Half of them already have
+    // that value. Setting instead of flipping matters: a same-site frame is patched
+    // by its own script and again by the parent, and two flips would cancel out.
     function farblePixels(data: Dynamic): void {
       for (let i = 0; i < data.length; i += 4) {
         if (data[i + 3] === 0) {
           continue; // leave transparent pixels alone
         }
         const n = noise(i >> 2);
-        if ((n & 63) === 0) {
+        if ((n & 31) === 0) {
           const channel = (n >>> 6) % 3;
-          data[i + channel] ^= 1;
+          data[i + channel] = (data[i + channel] & 254) | ((n >>> 5) & 1);
         }
       }
     }
@@ -271,8 +273,8 @@
         const real = apply(original, this, []);
         if (exempt()) return real;
         report("Procesador");
-        const options = [2, 4, 6, 8].filter((v) => v <= real);
-        return options.length ? options[SEED % options.length] : real;
+        // min() gives the same answer when the frame was patched twice.
+        return Math.min([2, 4, 6, 8][SEED % 4], real);
       }
     }, "hardwareConcurrency")!.get);
 
@@ -281,8 +283,7 @@
         const real = apply(original, this, []);
         if (exempt()) return real;
         report("Memoria");
-        const options = [2, 4, 8].filter((v) => v <= real);
-        return options.length ? options[(SEED >>> 3) % options.length] : real;
+        return Math.min([2, 4, 8][(SEED >>> 3) % 3], real);
       }
     }, "deviceMemory")!.get);
 
