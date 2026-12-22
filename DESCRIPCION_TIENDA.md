@@ -19,7 +19,7 @@ Cada vez que entras en una tienda online, decenas de servicios externos se carga
 - Limpieza automática (opcional): elimina las cookies de rastreo en cuanto una web intenta crearlas, desde que entras hasta que pagas, sin tocar tu carrito ni tu sesión.
 - Limpieza manual con un clic en la web que estás visitando.
 - Diagnóstico: te muestra qué servicios externos carga cada web.
-- Contador en tiempo real: el número del icono sube en directo con cada rastreador frenado, y el panel te muestra cuáles han sido y de qué tipo.
+- Contador en tiempo real (no disponible en Firefox, que no deja contar los bloqueos): el número del icono sube con cada rastreador frenado, y el panel te muestra cuáles han sido y de qué tipo.
 - Ventana de pago segura (opcional): al llegar al pago, PaySecure te ofrece terminar la compra en una ventana aparte con protección reforzada: conexiones siempre cifradas, sin balizas de seguimiento y con las cookies de rastreo limpias. Tu carrito se mantiene y la protección extra se retira sola al cerrar la ventana.
 - Te avisa si una web no usa conexión cifrada (HTTPS) antes de que escribas tus datos de pago.
 - Opcional: fuerza que las webs se abran siempre en HTTPS.

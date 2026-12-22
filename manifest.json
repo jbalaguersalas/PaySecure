@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PaySecure",
-  "version": "10.4.0",
+  "version": "10.4.1",
   "description": "Compra online con menos rastreo: bloquea rastreadores, publicidad y grabación de sesión sin interferir en tus pagos.",
   "permissions": [
     "declarativeNetRequest",
