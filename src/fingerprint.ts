@@ -4,6 +4,10 @@
 (function () {
   "use strict";
 
+  // The page APIs are patched by name, so their shapes are not worth typing.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  type Dynamic = any;
+
   // Do nothing on checkout and 3-D Secure pages: banks use these values to confirm it is you.
   const CHECKOUT = [
     /(^|\/)(checkout|checkouts|payment|payments|pago|pagos|pagar|caja|finalizar-?compra|tramitar-?pedido|realizar-?pedido|onepage|secure-checkout)(\/|$|[?.#_])/,
@@ -14,18 +18,33 @@
   // Needs a domain after the label: acs.org is not a bank subdomain.
   const BANK_HOST = /^(acs|3ds|3dsecure)\.[^.]+\.[^.]+/;
 
-  try {
-    const path = (location.pathname + location.search).toLowerCase();
-    if (/^(checkout|pay|secure-?checkout)\./.test(location.hostname) || CHECKOUT.some((r) => r.test(path))) {
-      return;
-    }
-  } catch (error) {
-    return;
+  function isSensitivePage(page: Location): boolean {
+    const path = page.pathname.toLowerCase();
+    return /^(checkout|pay|secure-?checkout)\./.test(page.hostname) || BANK_HOST.test(page.hostname) ||
+      BANK_PATH.test(path) || CHECKOUT.some((r) => r.test(path + page.search.toLowerCase()));
   }
 
-  // The page APIs are patched by name, so their shapes are not worth typing.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  type Dynamic = any;
+  // Looks at the frame and the parents it can read. Called on every read, because
+  // single-page shops move to checkout without reloading.
+  function isExempt(win: Dynamic): boolean {
+    try {
+      for (let frame = win; ; frame = frame.parent) {
+        if (isSensitivePage(frame.location)) {
+          return true;
+        }
+        if (!frame.parent || frame.parent === frame) {
+          return false;
+        }
+      }
+    } catch (error) {
+      return false; // reached a cross-origin parent
+    }
+  }
+
+  // Pages that load straight into checkout are not even patched.
+  if (isExempt(window)) {
+    return;
+  }
 
   // Reflect.apply with a loose result: its own typing turns it into unknown.
   const apply: (target: Dynamic, self: unknown, args: unknown[]) => Dynamic = Reflect.apply;
@@ -74,6 +93,7 @@
     }
     installed.add(win);
 
+    const exempt = () => isExempt(win);
     const originals = new WeakMap<object, unknown>(); // fake function -> original
 
     // Make our functions print "[native code]" like the real ones.
@@ -135,8 +155,10 @@
     patchMethod(Ctx2D, "getImageData", (original) => ({
       getImageData(this: Dynamic, ...args: unknown[]) {
         const image = apply(original, this, args);
-        report("Canvas");
-        farblePixels(image.data);
+        if (!exempt()) {
+          report("Canvas");
+          farblePixels(image.data);
+        }
         return image;
       }
     }).getImageData);
@@ -162,6 +184,7 @@
     const CanvasProto = win.HTMLCanvasElement && win.HTMLCanvasElement.prototype;
     patchMethod(CanvasProto, "toDataURL", (original) => ({
       toDataURL(this: HTMLCanvasElement, ...args: unknown[]) {
+        if (exempt()) return apply(original, this, args);
         report("Canvas");
         let copy: HTMLCanvasElement | null = null;
         try { copy = farbledCopy(this); } catch (error) { copy = null; }
@@ -170,6 +193,7 @@
     }).toDataURL);
     patchMethod(CanvasProto, "toBlob", (original) => ({
       toBlob(this: HTMLCanvasElement, ...args: unknown[]) {
+        if (exempt()) return apply(original, this, args);
         report("Canvas");
         let copy: HTMLCanvasElement | null = null;
         try { copy = farbledCopy(this); } catch (error) { copy = null; }
@@ -184,6 +208,7 @@
       const proto = win[name] && win[name].prototype;
       patchMethod(proto, "getParameter", (original) => ({
         getParameter(this: Dynamic, ...args: Dynamic[]) {
+          if (exempt()) return apply(original, this, args);
           const parameter = args[0];
           if (parameter === UNMASKED_VENDOR) {
             report("WebGL");
@@ -200,7 +225,7 @@
         readPixels(this: Dynamic, ...args: Dynamic[]) {
           const result = apply(original, this, args);
           const pixels = args[6];
-          if (pixels && pixels.BYTES_PER_ELEMENT === 1) {
+          if (pixels && pixels.BYTES_PER_ELEMENT === 1 && !exempt()) {
             report("WebGL");
             farblePixels(pixels);
           }
@@ -215,7 +240,7 @@
     patchMethod(AudioBufferProto, "getChannelData", (original) => ({
       getChannelData(this: Dynamic, ...args: unknown[]) {
         const data = apply(original, this, args);
-        if (!farbledBuffers.has(data)) {
+        if (!farbledBuffers.has(data) && !exempt()) {
           farbledBuffers.add(data);
           report("Audio");
           for (let i = 0; i < data.length; i += 97) {
@@ -230,7 +255,7 @@
       getFloatFrequencyData(this: Dynamic, ...args: Dynamic[]) {
         const result = apply(original, this, args);
         const array = args[0];
-        if (array) {
+        if (array && !exempt()) {
           report("Audio");
           for (let i = 0; i < array.length; i++) {
             array[i] += ((noise(i) % 100) - 50) * 1e-4;
@@ -244,6 +269,7 @@
     patchGetter(NavProto, "hardwareConcurrency", (original) => Object.getOwnPropertyDescriptor({
       get hardwareConcurrency() {
         const real = apply(original, this, []);
+        if (exempt()) return real;
         report("Procesador");
         const options = [2, 4, 6, 8].filter((v) => v <= real);
         return options.length ? options[SEED % options.length] : real;
@@ -253,6 +279,7 @@
     patchGetter(NavProto, "deviceMemory", (original) => Object.getOwnPropertyDescriptor({
       get deviceMemory() {
         const real = apply(original, this, []);
+        if (exempt()) return real;
         report("Memoria");
         const options = [2, 4, 8].filter((v) => v <= real);
         return options.length ? options[(SEED >>> 3) % options.length] : real;
@@ -263,6 +290,7 @@
     patchGetter(NavProto, "languages", (original) => Object.getOwnPropertyDescriptor({
       get languages() {
         const real = apply(original, this, []);
+        if (exempt()) return real;
         report("Idioma");
         return Object.freeze(real && real.length ? [real[0]] : []);
       }
@@ -273,17 +301,25 @@
     const screenWidth = ScreenProto && Object.getOwnPropertyDescriptor(ScreenProto, "width");
     const screenHeight = ScreenProto && Object.getOwnPropertyDescriptor(ScreenProto, "height");
     if (screenWidth && screenHeight) {
-      patchGetter(ScreenProto, "availWidth", () => Object.getOwnPropertyDescriptor({
-        get availWidth() { report("Pantalla"); return apply(screenWidth.get, this, []); }
+      patchGetter(ScreenProto, "availWidth", (original) => Object.getOwnPropertyDescriptor({
+        get availWidth() {
+          if (exempt()) return apply(original, this, []);
+          report("Pantalla");
+          return apply(screenWidth.get, this, []);
+        }
       }, "availWidth")!.get);
-      patchGetter(ScreenProto, "availHeight", () => Object.getOwnPropertyDescriptor({
-        get availHeight() { report("Pantalla"); return apply(screenHeight.get, this, []); }
+      patchGetter(ScreenProto, "availHeight", (original) => Object.getOwnPropertyDescriptor({
+        get availHeight() {
+          if (exempt()) return apply(original, this, []);
+          report("Pantalla");
+          return apply(screenHeight.get, this, []);
+        }
       }, "availHeight")!.get);
-      patchGetter(ScreenProto, "availLeft", () => Object.getOwnPropertyDescriptor({
-        get availLeft() { return 0; }
+      patchGetter(ScreenProto, "availLeft", (original) => Object.getOwnPropertyDescriptor({
+        get availLeft() { return exempt() ? apply(original, this, []) : 0; }
       }, "availLeft")!.get);
-      patchGetter(ScreenProto, "availTop", () => Object.getOwnPropertyDescriptor({
-        get availTop() { return 0; }
+      patchGetter(ScreenProto, "availTop", (original) => Object.getOwnPropertyDescriptor({
+        get availTop() { return exempt() ? apply(original, this, []) : 0; }
       }, "availTop")!.get);
     }
 
@@ -291,6 +327,7 @@
     const UAProto = win.NavigatorUAData && win.NavigatorUAData.prototype;
     patchMethod(UAProto, "getHighEntropyValues", (original) => ({
       getHighEntropyValues(this: Dynamic, hints: unknown) {
+        if (exempt()) return apply(original, this, [hints]);
         report("Agente de usuario");
         return apply(original, this, [[]]).then((base: Dynamic) => {
           const result: Dynamic = Object.assign({}, base);
