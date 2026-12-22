@@ -56,7 +56,20 @@ async function hasSiteAccess(): Promise<boolean> {
   return cachedAccess;
 }
 
-chrome.storage.onChanged.addListener(() => { cachedState = null; });
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && Object.keys(changes).some((key) => key in DEFAULT_STATE)) {
+    cachedState = null;
+  }
+});
+
+// Runs tasks one after another, and keeps going after one fails. A queued task
+// must not queue another one: it would wait for itself.
+let lastTask: Promise<unknown> = Promise.resolve();
+function enqueue<T>(task: () => Promise<T>): Promise<T> {
+  const result = lastTask.then(task);
+  lastTask = result.catch(() => {});
+  return result;
+}
 // The popup can be closed by the browser's permission prompt (it happens on
 // Windows), so the feature the user was turning on is noted in
 // "pendingFeature" and finished here.
@@ -73,7 +86,7 @@ chrome.permissions.onAdded.addListener(async () => {
   }
   await chrome.storage.session.remove("pendingFeature");
   await sweepAllCookies();
-  await syncFingerprintScripts();
+  await enqueue(syncFingerprintScripts);
 });
 
 // Permission removed (e.g. from chrome://extensions): turn off what depended on it.
@@ -85,7 +98,12 @@ chrome.permissions.onRemoved.addListener(async () => {
   await applyRules(); // also unregisters the fingerprint scripts
 });
 
-async function applyRules(): Promise<State> {
+// Queued: two at once would read the same old rules and repeat their ids.
+function applyRules(): Promise<State> {
+  return enqueue(replaceRules);
+}
+
+async function replaceRules(): Promise<State> {
   const state = await getState();
   const oldRules = await chrome.declarativeNetRequest.getDynamicRules();
 
@@ -262,8 +280,11 @@ async function handleMessage(message: IncomingMessage): Promise<Reply> {
     if (!isValidHostname(message.hostname)) {
       return { ok: false, error: "Sitio no válido" };
     }
-    const current = await getState();
-    await saveState({ pausedSites: togglePausedSite(current.pausedSites, message.hostname) });
+    const hostname = message.hostname;
+    await enqueue(async () => {
+      const current = await getState();
+      await saveState({ pausedSites: togglePausedSite(current.pausedSites, hostname) });
+    });
     await applyRules();
     return getStatus();
   }

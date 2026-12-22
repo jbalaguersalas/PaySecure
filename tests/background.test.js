@@ -127,4 +127,33 @@ test("a sweep right after waking up waits for the tracker list", async () => {
   assert.strictEqual(await sweep, 1);
 });
 
+test("two rule updates at once both work, also after a failed one", async () => {
+  const browser = startBackground();
+  await browser.run("applyRules()");
+  await browser.run("Promise.all([applyRules(), applyRules()])");
+
+  browser.failNextUpdate = true;
+  await assert.rejects(browser.run("applyRules()"), /update failed/);
+  await browser.run("applyRules()");
+  assert.ok(browser.dynamicRules.length > 0);
+});
+
+test("pausing two sites at once keeps both", async () => {
+  const browser = startBackground();
+  await Promise.all(["uno.es", "dos.es"].map((hostname) => browser.send({ type: "togglePauseSite", hostname })));
+  same(browser.local.pausedSites, ["uno.es", "dos.es"]);
+});
+
+test("only changes of the settings drop the cached state", async () => {
+  const browser = startBackground();
+  const changed = browser.chrome.storage.onChanged.listeners[0];
+  const cached = () => browser.run("cachedState !== null");
+  await browser.run("getState()");
+  changed({ enabled: {} }, "session");
+  changed({ cookiesRemoved: {} }, "local");
+  assert.strictEqual(cached(), true);
+  changed({ enabled: {} }, "local");
+  assert.strictEqual(cached(), false);
+});
+
 module.exports = { startBackground, later, cookie };
