@@ -23,7 +23,8 @@ const TRACKER_DOMAINS = new Set(CATEGORIES.flatMap((category) => category.domain
 
 // Domains EasyPrivacy blocks entirely, for the cookie cleaner.
 // Domains with only some paths blocked are left out.
-fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
+// The cleaner waits for it: the browser may wake this script just to sweep.
+const trackerListLoaded = fetch(chrome.runtime.getURL("rules/easyprivacy_domains.json"))
   .then((response) => response.json())
   .then((domains) => {
     for (const domain of domains) {
@@ -139,6 +140,7 @@ chrome.cookies.onChanged.addListener(async (info) => {
     return;
   }
   const state = await getState();
+  await trackerListLoaded;
   if (isTrackingCookie(info.cookie, TRACKER_DOMAINS) && !isProtectedDomain(info.cookie, state)) {
     if (await removeCookie(info.cookie)) {
       countRemoved(1);
@@ -159,6 +161,7 @@ async function sweepAllCookies(): Promise<number> {
     return 0;
   }
   const state = await getState();
+  await trackerListLoaded;
   const cookies = await getAllCookies();
   let removed = 0;
   for (const cookie of cookies) {
@@ -322,6 +325,7 @@ async function openSafeWindow(tabId: number): Promise<void> {
   if (tab.url && (await autoCleanActive())) {
     const state = await getState();
     const host = new URL(tab.url).hostname.replace(/^www\./, "");
+    await trackerListLoaded;
     const cookies = await getAllCookies({ domain: host });
     let removed = 0;
     for (const cookie of cookies) {

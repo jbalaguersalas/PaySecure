@@ -114,4 +114,17 @@ test("the cleaner reaches every store and partitioned cookies, sparing protected
   ]);
 });
 
+test("a sweep right after waking up waits for the tracker list", async () => {
+  let load;
+  const browser = startBackground({
+    state: { autoClean: true },
+    cookies: { "0": [cookie("id", "rastreador-lista.net")] },
+    trackerList: new Promise((resolve) => { load = resolve; })
+  });
+  const sweep = browser.run("sweepAllCookies()");
+  await later();
+  load(["rastreador-lista.net"]);
+  assert.strictEqual(await sweep, 1);
+});
+
 module.exports = { startBackground, later, cookie };
